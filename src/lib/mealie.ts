@@ -45,6 +45,75 @@ export function getRecipeImageUrl(recipeId: string): string {
   return `/api/recipes/${recipeId}/image`;
 }
 
+export async function createRecipeFromUrl(url: string): Promise<string> {
+  const res = await fetch(`${MEALIE_URL}/api/recipes/create-url`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ url, includeTags: true }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to import recipe from URL: ${res.status}`);
+  }
+
+  return res.json(); // returns slug
+}
+
+export async function createRecipe(data: {
+  name: string;
+  description?: string;
+  recipeIngredient?: { note: string }[];
+  recipeInstructions?: { text: string }[];
+  prepTime?: string;
+  cookTime?: string;
+  totalTime?: string;
+  recipeYield?: string;
+}): Promise<string> {
+  // Mealie creates a stub recipe with just the name, then we PATCH the rest
+  const createRes = await fetch(`${MEALIE_URL}/api/recipes`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ name: data.name }),
+  });
+
+  if (!createRes.ok) {
+    throw new Error(`Failed to create recipe: ${createRes.status}`);
+  }
+
+  const slug: string = await createRes.json();
+
+  // Now patch with the full data
+  if (
+    data.description ||
+    data.recipeIngredient?.length ||
+    data.recipeInstructions?.length ||
+    data.prepTime ||
+    data.cookTime ||
+    data.totalTime ||
+    data.recipeYield
+  ) {
+    const patchRes = await fetch(`${MEALIE_URL}/api/recipes/${slug}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({
+        description: data.description || "",
+        recipeIngredient: data.recipeIngredient || [],
+        recipeInstructions: data.recipeInstructions || [],
+        prepTime: data.prepTime || null,
+        cookTime: data.cookTime || null,
+        totalTime: data.totalTime || null,
+        recipeYield: data.recipeYield || null,
+      }),
+    });
+
+    if (!patchRes.ok) {
+      throw new Error(`Failed to update recipe: ${patchRes.status}`);
+    }
+  }
+
+  return slug;
+}
+
 // Cookbooks
 
 export async function getCookbooks(): Promise<PaginatedResponse<Cookbook[]>> {

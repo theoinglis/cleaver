@@ -1,0 +1,63 @@
+"use server";
+
+import { createRecipe, createRecipeFromUrl } from "@/lib/mealie";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+export async function importRecipeFromUrlAction(url: string) {
+  const slug = await createRecipeFromUrl(url);
+  revalidatePath("/recipes");
+  redirect(`/recipes/${slug}`);
+}
+
+export async function createRecipeAction(data: {
+  name: string;
+  description: string;
+  ingredients: string;
+  instructions: string;
+  prepTime: string;
+  cookTime: string;
+  totalTime: string;
+  recipeYield: string;
+  sourceBook: string;
+  sourcePage: string;
+}) {
+  const recipeIngredient = data.ingredients
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((note) => ({ note }));
+
+  const recipeInstructions = data.instructions
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((text) => ({ text }));
+
+  // Build description with book source if provided
+  let description = data.description || "";
+  if (data.sourceBook) {
+    const bookRef = data.sourcePage
+      ? `${data.sourceBook}, p.${data.sourcePage}`
+      : data.sourceBook;
+    description = description
+      ? `${description}\n\nSource: ${bookRef}`
+      : `Source: ${bookRef}`;
+  }
+
+  const slug = await createRecipe({
+    name: data.name,
+    description: description || undefined,
+    recipeIngredient: recipeIngredient.length ? recipeIngredient : undefined,
+    recipeInstructions: recipeInstructions.length
+      ? recipeInstructions
+      : undefined,
+    prepTime: data.prepTime || undefined,
+    cookTime: data.cookTime || undefined,
+    totalTime: data.totalTime || undefined,
+    recipeYield: data.recipeYield || undefined,
+  });
+
+  revalidatePath("/recipes");
+  redirect(`/recipes/${slug}`);
+}
