@@ -27,6 +27,8 @@ export interface RecipeSummary {
   prepTime: string | null;
   cookTime: string | null;
   performTime: string | null;
+  recipeServings: number | null;
+  recipeYieldQuantity: number | null;
   recipeYield: string | null;
   recipeCategory: { id: string; name: string; slug: string }[];
   tags: { id: string; name: string; slug: string }[];
