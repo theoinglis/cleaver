@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { css } from "styled-system/css";
 import { getShoppingLists } from "@/lib/mealie";
+import { CreateListButton } from "@/components/create-list-form";
 
 export default async function ShoppingListsPage() {
   const { items: lists } = await getShoppingLists();
@@ -15,27 +16,40 @@ export default async function ShoppingListsPage() {
         sm: { px: "40px", py: "48px" },
       })}
     >
-      <h1
+      <div
         className={css({
-          fontSize: "28px",
-          sm: { fontSize: "32px" },
-          fontWeight: "700",
-          letterSpacing: "-0.02em",
-          color: "neutral.900",
-          mb: "6px",
-        })}
-      >
-        Shopping Lists
-      </h1>
-      <p
-        className={css({
-          fontSize: "15px",
-          color: "neutral.500",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
           mb: "28px",
+          flexWrap: "wrap",
+          gap: "12px",
         })}
       >
-        {lists.length} {lists.length === 1 ? "list" : "lists"}
-      </p>
+        <div>
+          <h1
+            className={css({
+              fontSize: "28px",
+              sm: { fontSize: "32px" },
+              fontWeight: "700",
+              letterSpacing: "-0.02em",
+              color: "neutral.900",
+              mb: "6px",
+            })}
+          >
+            Shopping Lists
+          </h1>
+          <p
+            className={css({
+              fontSize: "15px",
+              color: "neutral.500",
+            })}
+          >
+            {lists.length} {lists.length === 1 ? "list" : "lists"}
+          </p>
+        </div>
+        <CreateListButton />
+      </div>
 
       <div
         className={css({

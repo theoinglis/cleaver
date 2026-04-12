@@ -110,3 +110,76 @@ export async function updateShoppingListItem(
     throw new Error(`Failed to update shopping list item: ${res.status}`);
   }
 }
+
+// Mutations
+
+export async function createMealPlanEntry(
+  date: string,
+  entryType: string,
+  recipeId: string | null,
+  title?: string
+): Promise<MealPlanEntry> {
+  const url = `${MEALIE_URL}/api/households/mealplans`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ date, entryType, recipeId, title: title || "", text: "" }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to create meal plan entry: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function deleteMealPlanEntry(id: number): Promise<void> {
+  const url = `${MEALIE_URL}/api/households/mealplans/${id}`;
+  const res = await fetch(url, { method: "DELETE", headers });
+
+  if (!res.ok) {
+    throw new Error(`Failed to delete meal plan entry: ${res.status}`);
+  }
+}
+
+export async function searchRecipes(
+  query: string
+): Promise<PaginatedResponse<RecipeSummary[]>> {
+  const url = `${MEALIE_URL}/api/recipes?search=${encodeURIComponent(query)}&perPage=10&orderBy=name&orderDirection=asc`;
+  const res = await fetch(url, { headers, cache: "no-store" });
+
+  if (!res.ok) {
+    throw new Error(`Failed to search recipes: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function createShoppingList(name: string): Promise<ShoppingList> {
+  const url = `${MEALIE_URL}/api/households/shopping/lists`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ name }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to create shopping list: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function addRecipeToShoppingList(
+  listId: string,
+  recipeId: string
+): Promise<ShoppingList> {
+  const url = `${MEALIE_URL}/api/households/shopping/lists/${listId}/recipe/${recipeId}`;
+  const res = await fetch(url, { method: "POST", headers });
+
+  if (!res.ok) {
+    throw new Error(`Failed to add recipe to shopping list: ${res.status}`);
+  }
+
+  return res.json();
+}

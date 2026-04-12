@@ -1,8 +1,15 @@
 import Link from "next/link";
 import { css } from "styled-system/css";
-import { getMealPlans, getRecipeImageUrl } from "@/lib/mealie";
+import {
+  getMealPlans,
+  getRecipeImageUrl,
+  getShoppingLists,
+} from "@/lib/mealie";
 import { getWeekRange } from "@/lib/dates";
 import { MealPlanEntry } from "@/lib/types";
+import { AddMealButton } from "@/components/add-meal-form";
+import { DeleteMealButton } from "@/components/delete-meal-button";
+import { AddMealsToListButton } from "@/components/add-meals-to-list";
 
 const MEAL_TYPE_ORDER = [
   "breakfast",
@@ -32,7 +39,15 @@ export default async function PlannerPage({
   const { week } = await searchParams;
   const offset = week ? parseInt(week, 10) : 0;
   const { startDate, endDate, days } = getWeekRange(offset);
-  const { items: entries } = await getMealPlans(startDate, endDate);
+  const [{ items: entries }, { items: shoppingLists }] = await Promise.all([
+    getMealPlans(startDate, endDate),
+    getShoppingLists(),
+  ]);
+
+  // Collect unique recipe IDs for the "add to shopping list" bulk action
+  const weekRecipeIds = [
+    ...new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!)),
+  ];
 
   const entriesByDate = new Map<string, MealPlanEntry[]>();
   for (const entry of entries) {
@@ -75,7 +90,11 @@ export default async function PlannerPage({
         >
           Meal Planner
         </h1>
-        <div className={css({ display: "flex", gap: "8px" })}>
+        <div className={css({ display: "flex", gap: "8px", flexWrap: "wrap" })}>
+          <AddMealsToListButton
+            recipeIds={weekRecipeIds}
+            shoppingLists={shoppingLists.map((l) => ({ id: l.id, name: l.name }))}
+          />
           <Link
             href={`/planner?week=${offset - 1}`}
             className={css({
@@ -214,21 +233,10 @@ export default async function PlannerPage({
                   gap: "6px",
                 })}
               >
-                {dayEntries.length === 0 && (
-                  <p
-                    className={css({
-                      fontSize: "12px",
-                      color: "neutral.300",
-                      textAlign: "center",
-                      py: "16px",
-                    })}
-                  >
-                    No meals
-                  </p>
-                )}
                 {dayEntries.map((entry) => (
                   <MealEntry key={entry.id} entry={entry} />
                 ))}
+                <AddMealButton date={day.date} />
               </div>
             </div>
           );
@@ -243,17 +251,14 @@ function MealEntry({ entry }: { entry: MealPlanEntry }) {
   const name = entry.recipe?.name || entry.title || "Untitled";
   const typeLabel = MEAL_TYPE_LABELS[entry.entryType] || entry.entryType;
 
-  const content = (
+  const inner = (
     <div
       className={css({
         display: "flex",
         gap: "8px",
         alignItems: "center",
-        p: "6px",
-        borderRadius: "8px",
-        bg: "neutral.50",
-        _hover: hasRecipe ? { bg: "neutral.100" } : undefined,
-        transition: "background 0.15s ease",
+        flex: 1,
+        minW: 0,
       })}
     >
       {hasRecipe && (
@@ -297,9 +302,30 @@ function MealEntry({ entry }: { entry: MealPlanEntry }) {
     </div>
   );
 
-  if (hasRecipe) {
-    return <Link href={`/recipes/${entry.recipe!.slug}`}>{content}</Link>;
-  }
-
-  return content;
+  return (
+    <div
+      className={css({
+        display: "flex",
+        alignItems: "center",
+        gap: "4px",
+        p: "6px",
+        borderRadius: "8px",
+        bg: "neutral.50",
+        _hover: { bg: "neutral.100" },
+        transition: "background 0.15s ease",
+      })}
+    >
+      {hasRecipe ? (
+        <Link
+          href={`/recipes/${entry.recipe!.slug}`}
+          className={css({ flex: 1, minW: 0 })}
+        >
+          {inner}
+        </Link>
+      ) : (
+        inner
+      )}
+      <DeleteMealButton entryId={entry.id} />
+    </div>
+  );
 }

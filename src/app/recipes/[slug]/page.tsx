@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
-import { getRecipe, getRecipeImageUrl } from "@/lib/mealie";
+import { getRecipe, getRecipeImageUrl, getShoppingLists } from "@/lib/mealie";
 import { formatDuration } from "@/lib/format";
 import { Recipe } from "@/lib/types";
+import { RecipeActions } from "@/components/recipe-actions";
 
 function getServingsDisplay(recipe: Recipe): string | null {
   if (recipe.recipeYield) return recipe.recipeYield;
@@ -37,6 +38,8 @@ export default async function RecipePage({
   } catch {
     notFound();
   }
+
+  const { items: shoppingLists } = await getShoppingLists();
 
   const imageUrl = getRecipeImageUrl(recipe.id);
   const description = cleanDescription(recipe.description);
@@ -195,6 +198,12 @@ export default async function RecipePage({
               </div>
             ))}
         </div>
+
+        {/* Actions */}
+        <RecipeActions
+          recipeId={recipe.id}
+          shoppingLists={shoppingLists.map((l) => ({ id: l.id, name: l.name }))}
+        />
 
         {/* Categories / tags */}
         {(recipe.recipeCategory?.length > 0 || recipe.tags?.length > 0) && (
