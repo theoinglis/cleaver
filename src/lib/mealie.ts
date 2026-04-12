@@ -5,6 +5,7 @@ import {
   MealPlanEntry,
   ShoppingListSummary,
   ShoppingList,
+  Cookbook,
 } from "./types";
 
 const MEALIE_URL = process.env.MEALIE_URL!;
@@ -42,6 +43,45 @@ export async function getRecipe(slug: string): Promise<Recipe> {
 
 export function getRecipeImageUrl(recipeId: string): string {
   return `/api/recipes/${recipeId}/image`;
+}
+
+// Cookbooks
+
+export async function getCookbooks(): Promise<PaginatedResponse<Cookbook[]>> {
+  const url = `${MEALIE_URL}/api/households/cookbooks?perPage=-1&orderBy=position&orderDirection=asc`;
+  const res = await fetch(url, { headers, next: { revalidate: 60 } });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch cookbooks: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function getCookbook(id: string): Promise<Cookbook> {
+  const url = `${MEALIE_URL}/api/households/cookbooks/${id}`;
+  const res = await fetch(url, { headers, next: { revalidate: 60 } });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch cookbook ${id}: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+export async function getRecipesByFilter(
+  queryFilter: string,
+  page = 1,
+  perPage = 50
+): Promise<PaginatedResponse<RecipeSummary[]>> {
+  const url = `${MEALIE_URL}/api/recipes?page=${page}&perPage=${perPage}&queryFilter=${encodeURIComponent(queryFilter)}&orderBy=name&orderDirection=asc`;
+  const res = await fetch(url, { headers, next: { revalidate: 60 } });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch recipes by filter: ${res.status}`);
+  }
+
+  return res.json();
 }
 
 // Meal Planner

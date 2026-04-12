@@ -44,10 +44,18 @@ export default async function PlannerPage({
     getShoppingLists(),
   ]);
 
-  // Collect unique recipe IDs for the "add to shopping list" bulk action
-  const weekRecipeIds = [
-    ...new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!)),
-  ];
+  // Collect unique recipes for the "add to shopping list" bulk action
+  const seenIds = new Set<string>();
+  const weekRecipes: { id: string; name: string }[] = [];
+  for (const e of entries) {
+    if (e.recipeId && !seenIds.has(e.recipeId)) {
+      seenIds.add(e.recipeId);
+      weekRecipes.push({
+        id: e.recipeId,
+        name: e.recipe?.name || e.title || "Untitled",
+      });
+    }
+  }
 
   const entriesByDate = new Map<string, MealPlanEntry[]>();
   for (const entry of entries) {
@@ -74,7 +82,7 @@ export default async function PlannerPage({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          mb: "28px",
+          mb: "16px",
           flexWrap: "wrap",
           gap: "12px",
         })}
@@ -92,7 +100,7 @@ export default async function PlannerPage({
         </h1>
         <div className={css({ display: "flex", gap: "8px", flexWrap: "wrap" })}>
           <AddMealsToListButton
-            recipeIds={weekRecipeIds}
+            recipes={weekRecipes}
             shoppingLists={shoppingLists.map((l) => ({ id: l.id, name: l.name }))}
           />
           <Link

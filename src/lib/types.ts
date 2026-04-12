@@ -84,6 +84,16 @@ export interface ShoppingList extends ShoppingListSummary {
   recipeReferences: { recipeId: string; recipeQuantity: number }[];
 }
 
+export interface Cookbook {
+  id: string;
+  name: string;
+  description: string;
+  slug: string;
+  position: number;
+  public: boolean;
+  queryFilterString: string;
+}
+
 export interface PaginatedResponse<T> {
   page: number;
   per_page: number;
