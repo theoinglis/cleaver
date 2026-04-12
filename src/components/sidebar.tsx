@@ -13,8 +13,7 @@ const NAV_ITEMS = [
 ];
 
 export function Sidebar({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const pathname = usePathname();
 
   return (
@@ -24,38 +23,22 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
         minH: "100vh",
       })}
     >
-      {/* Mobile overlay */}
-      {mobileOpen && (
-        <div
-          onClick={() => setMobileOpen(false)}
-          className={css({
-            position: "fixed",
-            inset: 0,
-            bg: "rgba(0,0,0,0.3)",
-            zIndex: 40,
-            md: { display: "none" },
-          })}
-        />
-      )}
-
-      {/* Sidebar */}
+      {/* Sidebar — always visible, collapsed below lg */}
       <aside
+
+        style={{ width: collapsed ? 68 : 220 }}
         className={css({
-          position: "fixed",
+          position: "sticky",
           top: 0,
-          left: 0,
-          bottom: 0,
+          h: "100vh",
           zIndex: 50,
           bg: "white",
           borderRight: "1px solid",
           borderColor: "neutral.200",
           display: "flex",
           flexDirection: "column",
-          transition: "all 0.2s ease",
-          transform: mobileOpen ? "translateX(0)" : "translateX(-100%)",
-          md: { transform: "translateX(0)", position: "sticky" },
+          transition: "width 0.2s ease",
         })}
-        style={{ width: collapsed ? 68 : 220 }}
       >
         {/* Logo */}
         <div
@@ -120,7 +103,6 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
                 className={css({
                   display: "flex",
                   alignItems: "center",
@@ -134,9 +116,10 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                   bg: isActive ? "brand.50" : "transparent",
                   _hover: { bg: isActive ? "brand.50" : "neutral.50" },
                   transition: "all 0.15s ease",
-                  justifyContent: collapsed ? "center" : undefined,
+                  justifyContent: "center",
+                  lg: { justifyContent: collapsed ? "center" : "flex-start" },
                 })}
-                title={collapsed ? item.label : undefined}
+                title={item.label}
               >
                 <item.icon />
                 {!collapsed && item.label}
@@ -148,50 +131,6 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
 
       {/* Main content */}
       <div className={css({ flex: 1, minW: 0 })}>
-        {/* Mobile header */}
-        <div
-          className={css({
-            position: "sticky",
-            top: 0,
-            zIndex: 30,
-            bg: "rgba(255,255,255,0.85)",
-            backdropFilter: "blur(12px)",
-            borderBottom: "1px solid",
-            borderColor: "neutral.200",
-            px: "16px",
-            py: "12px",
-            display: "flex",
-            alignItems: "center",
-            gap: "12px",
-            md: { display: "none" },
-          })}
-        >
-          <button
-            onClick={() => setMobileOpen(true)}
-            className={css({
-              bg: "transparent",
-              border: "none",
-              cursor: "pointer",
-              p: "4px",
-              color: "neutral.600",
-              display: "flex",
-              alignItems: "center",
-            })}
-          >
-            <MenuIcon />
-          </button>
-          <Link
-            href="/recipes"
-            className={css({
-              fontSize: "18px",
-              fontWeight: "700",
-              letterSpacing: "-0.02em",
-              color: "neutral.900",
-            })}
-          >
-            Mealie
-          </Link>
-        </div>
         {children}
       </div>
     </div>
