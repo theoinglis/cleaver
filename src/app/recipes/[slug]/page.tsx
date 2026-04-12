@@ -18,8 +18,8 @@ function cleanDescription(desc: string | null): string | null {
   if (!desc) return null;
   // Strip trailing source/reference metadata from Samsung Food imports
   const cleaned = desc
-    .replace(/\n\n?Source:.*$/s, "")
-    .replace(/\n\n?Samsung reference:.*$/s, "")
+    .replace(/\n\n?Source:[\s\S]*$/, "")
+    .replace(/\n\n?Samsung reference:[\s\S]*$/, "")
     .trim();
   return cleaned || null;
 }
@@ -45,14 +45,14 @@ export default async function RecipePage({
   const hasInstructions = recipe.recipeInstructions?.length > 0;
 
   const metaItems = [
-    { label: "Prep", value: formatDuration(recipe.prepTime) },
+    { label: "Prep", value: formatDuration(recipe.prepTime) || "—" },
     {
       label: "Cook",
-      value: formatDuration(recipe.cookTime || recipe.performTime),
+      value: formatDuration(recipe.cookTime || recipe.performTime) || "—",
     },
-    { label: "Total", value: formatDuration(recipe.totalTime) },
-    { label: "Servings", value: servings },
-  ].filter((item) => item.value);
+    { label: "Total", value: formatDuration(recipe.totalTime) || "—" },
+    { label: "Servings", value: servings || "—" },
+  ];
 
   return (
     <main>
@@ -155,8 +155,7 @@ export default async function RecipePage({
         })}
       >
         {/* Meta bar */}
-        {metaItems.length > 0 && (
-          <div
+        <div
             className={css({
               display: "flex",
               gap: "32px",
@@ -195,8 +194,7 @@ export default async function RecipePage({
                 </div>
               </div>
             ))}
-          </div>
-        )}
+        </div>
 
         {/* Categories / tags */}
         {(recipe.recipeCategory?.length > 0 || recipe.tags?.length > 0) && (

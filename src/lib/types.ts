@@ -45,6 +45,45 @@ export interface Recipe extends RecipeSummary {
   notes: { title: string; text: string }[];
 }
 
+export interface MealPlanEntry {
+  id: number;
+  date: string;
+  entryType: string;
+  title: string;
+  text: string;
+  recipeId: string | null;
+  recipe: RecipeSummary | null;
+  householdId: string;
+  userId: string;
+}
+
+export interface ShoppingListSummary {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  householdId: string;
+}
+
+export interface ShoppingListItem {
+  id: string;
+  quantity: number;
+  unit: { id: string; name: string; abbreviation: string } | null;
+  food: { id: string; name: string } | null;
+  note: string;
+  checked: boolean;
+  display: string;
+  shoppingListId: string;
+  isFood: boolean;
+  labelId: string | null;
+  label: { id: string; name: string; color: string } | null;
+}
+
+export interface ShoppingList extends ShoppingListSummary {
+  listItems: ShoppingListItem[];
+  recipeReferences: { recipeId: string; recipeQuantity: number }[];
+}
+
 export interface PaginatedResponse<T> {
   page: number;
   per_page: number;
