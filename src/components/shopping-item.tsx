@@ -1,6 +1,7 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
+import Link from "next/link";
 import { css } from "styled-system/css";
 import {
   toggleShoppingItem,
@@ -14,17 +15,24 @@ export function ShoppingItem({
   sourceIds,
   display,
   checked: initialChecked,
+  recipes,
 }: {
   listId: string;
   itemId: string;
   sourceIds?: string[];
   display: string;
   checked: boolean;
+  recipes?: { recipeId: string; name: string; slug: string }[];
 }) {
   const [isPending, startTransition] = useTransition();
+  const [expanded, setExpanded] = useState(false);
   const router = useRouter();
 
-  function handleToggle() {
+  const hasRecipes = recipes && recipes.length > 0;
+
+  function handleToggle(e: React.MouseEvent) {
+    // Don't toggle when clicking recipe links or expand button
+    if ((e.target as HTMLElement).closest("a, [data-expand]")) return;
     startTransition(async () => {
       if (sourceIds && sourceIds.length > 1) {
         await toggleMergedShoppingItems(listId, sourceIds, !initialChecked);
@@ -36,69 +44,202 @@ export function ShoppingItem({
   }
 
   return (
-    <button
-      onClick={handleToggle}
-      disabled={isPending}
+    <div
       className={css({
-        display: "flex",
-        alignItems: "flex-start",
-        gap: "12px",
-        w: "100%",
-        textAlign: "left",
-        py: "12px",
-        px: "4px",
-        cursor: "pointer",
-        bg: "transparent",
-        border: "none",
         borderBottomWidth: "1px",
         borderBottomStyle: "solid",
         borderBottomColor: "neutral.100",
-        opacity: isPending ? 0.5 : 1,
-        transition: "opacity 0.15s ease",
         _last: { borderBottom: "none" },
       })}
     >
-      <div
+      <button
+        onClick={handleToggle}
+        disabled={isPending}
         className={css({
-          w: "22px",
-          h: "22px",
-          borderRadius: "6px",
-          border: "2px solid",
-          borderColor: initialChecked ? "brand.500" : "neutral.300",
-          bg: initialChecked ? "brand.500" : "transparent",
           display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-          mt: "1px",
-          transition: "all 0.15s ease",
+          alignItems: "flex-start",
+          gap: "12px",
+          w: "100%",
+          textAlign: "left",
+          py: "12px",
+          px: "4px",
+          cursor: "pointer",
+          bg: "transparent",
+          border: "none",
+          opacity: isPending ? 0.5 : 1,
+          transition: "opacity 0.15s ease",
         })}
       >
-        {initialChecked && (
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="white"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {/* Checkbox */}
+        <div
+          className={css({
+            w: "22px",
+            h: "22px",
+            borderRadius: "6px",
+            border: "2px solid",
+            borderColor: initialChecked ? "brand.500" : "neutral.300",
+            bg: initialChecked ? "brand.500" : "transparent",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+            mt: "1px",
+            transition: "all 0.15s ease",
+          })}
+        >
+          {initialChecked && (
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="white"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          )}
+        </div>
+
+        {/* Text + recipe indicator */}
+        <div className={css({ flex: 1, minW: 0 })}>
+          <span
+            className={css({
+              fontSize: "15px",
+              lineHeight: "1.4",
+              color: initialChecked ? "neutral.400" : "neutral.700",
+              textDecoration: initialChecked ? "line-through" : "none",
+            })}
           >
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
+            {display}
+          </span>
+
+          {/* Inline recipe tags (collapsed view) */}
+          {hasRecipes && !expanded && !initialChecked && (
+            <span
+              className={css({
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                ml: "8px",
+                verticalAlign: "middle",
+              })}
+            >
+              {recipes.length === 1 ? (
+                <span
+                  className={css({
+                    fontSize: "11px",
+                    color: "neutral.400",
+                    fontWeight: "500",
+                  })}
+                >
+                  {recipes[0].name}
+                </span>
+              ) : (
+                <span
+                  className={css({
+                    fontSize: "11px",
+                    color: "neutral.400",
+                    fontWeight: "500",
+                  })}
+                >
+                  {recipes.length} recipes
+                </span>
+              )}
+            </span>
+          )}
+        </div>
+
+        {/* Expand chevron */}
+        {hasRecipes && !initialChecked && (
+          <div
+            data-expand
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpanded(!expanded);
+            }}
+            className={css({
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              w: "28px",
+              h: "28px",
+              borderRadius: "6px",
+              flexShrink: 0,
+              cursor: "pointer",
+              color: "neutral.400",
+              mt: "-2px",
+              _hover: { bg: "neutral.100", color: "neutral.600" },
+              transition: "all 0.15s ease",
+            })}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{
+                transform: expanded ? "rotate(180deg)" : undefined,
+                transition: "transform 0.15s ease",
+              }}
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </div>
         )}
-      </div>
-      <span
-        className={css({
-          fontSize: "15px",
-          lineHeight: "1.4",
-          color: initialChecked ? "neutral.400" : "neutral.700",
-          textDecoration: initialChecked ? "line-through" : "none",
-        })}
-      >
-        {display}
-      </span>
-    </button>
+      </button>
+
+      {/* Expanded recipe list */}
+      {expanded && hasRecipes && (
+        <div
+          className={css({
+            pl: "38px",
+            pb: "12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "4px",
+          })}
+        >
+          {recipes.map((r) => (
+            <Link
+              key={r.recipeId}
+              href={`/recipes/${r.slug}`}
+              className={css({
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                fontSize: "13px",
+                color: "brand.600",
+                fontWeight: "500",
+                py: "2px",
+                _hover: { color: "brand.700", textDecoration: "underline" },
+                transition: "color 0.1s",
+              })}
+            >
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              </svg>
+              {r.name}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

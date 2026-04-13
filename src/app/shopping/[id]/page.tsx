@@ -7,6 +7,7 @@ import { ShoppingItem } from "@/components/shopping-item";
 import {
   ShoppingListItem,
   MergedShoppingListItem,
+  ShoppingListRecipeRef,
   ParsedIngredient,
 } from "@/lib/types";
 
@@ -286,6 +287,14 @@ export default async function ShoppingListPage({
     notFound();
   }
 
+  // Build recipe lookup from list-level references
+  const recipeLookup = new Map<string, { name: string; slug: string }>();
+  for (const ref of list.recipeReferences) {
+    if (ref.recipe) {
+      recipeLookup.set(ref.recipeId, { name: ref.recipe.name, slug: ref.recipe.slug });
+    }
+  }
+
   const unchecked = list.listItems.filter((item) => !item.checked);
   const checked = list.listItems.filter((item) => item.checked);
 
@@ -293,7 +302,7 @@ export default async function ShoppingListPage({
   const enriched = await enrichItems(unchecked);
 
   // Merge duplicates, then group by category
-  const merged = mergeItems(enriched);
+  const merged = mergeItems(enriched, recipeLookup);
   const grouped = groupByCategory(merged);
 
   return (
@@ -391,6 +400,7 @@ export default async function ShoppingListPage({
                 sourceIds={item.sourceIds}
                 display={item.mergedDisplay}
                 checked={item.checked}
+                recipes={item.recipes}
               />
             ))}
           </div>
@@ -524,7 +534,30 @@ function matchCategory(foodName: string): string | null {
   return null;
 }
 
-function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
+function collectRecipes(
+  items: ShoppingListItem[],
+  recipeLookup: Map<string, { name: string; slug: string }>
+): { recipeId: string; name: string; slug: string }[] {
+  const seen = new Set<string>();
+  const recipes: { recipeId: string; name: string; slug: string }[] = [];
+  for (const item of items) {
+    for (const ref of item.recipeReferences || []) {
+      if (!seen.has(ref.recipeId)) {
+        seen.add(ref.recipeId);
+        const info = recipeLookup.get(ref.recipeId);
+        if (info) {
+          recipes.push({ recipeId: ref.recipeId, name: info.name, slug: info.slug });
+        }
+      }
+    }
+  }
+  return recipes;
+}
+
+function mergeItems(
+  items: ShoppingListItem[],
+  recipeLookup: Map<string, { name: string; slug: string }>
+): MergedShoppingListItem[] {
   const result: MergedShoppingListItem[] = [];
   const foodGroups = new Map<string, ShoppingListItem[]>();
 
@@ -546,6 +579,7 @@ function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
         mergedQuantity: item.quantity,
         mergedDisplay: item.display || item.note,
         parsedCategory: category || undefined,
+        recipes: collectRecipes([item], recipeLookup),
       });
     }
   }
@@ -561,6 +595,7 @@ function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
         mergedQuantity: item.quantity,
         mergedDisplay: item.display || item.note,
         parsedCategory: category || undefined,
+        recipes: collectRecipes([item], recipeLookup),
       });
     } else {
       // Merge: sum quantities, combine into one entry
@@ -584,6 +619,7 @@ function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
         mergedQuantity: totalQty,
         mergedDisplay: display,
         parsedCategory: category || undefined,
+        recipes: collectRecipes(group, recipeLookup),
       });
     }
   }

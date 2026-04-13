@@ -65,6 +65,13 @@ export interface ShoppingListSummary {
   householdId: string;
 }
 
+export interface ShoppingListItemRecipeRef {
+  recipeId: string;
+  recipeQuantity: number;
+  recipeScale: number;
+  recipeNote: string;
+}
+
 export interface ShoppingListItem {
   id: string;
   quantity: number;
@@ -77,6 +84,7 @@ export interface ShoppingListItem {
   isFood: boolean;
   labelId: string | null;
   label: { id: string; name: string; color: string } | null;
+  recipeReferences: ShoppingListItemRecipeRef[];
 }
 
 export interface MergedShoppingListItem extends ShoppingListItem {
@@ -84,6 +92,7 @@ export interface MergedShoppingListItem extends ShoppingListItem {
   mergedQuantity: number;
   mergedDisplay: string;
   parsedCategory?: string;
+  recipes: { recipeId: string; name: string; slug: string }[];
 }
 
 export interface ParsedIngredient {
@@ -108,9 +117,15 @@ export interface ParsedIngredient {
   };
 }
 
+export interface ShoppingListRecipeRef {
+  recipeId: string;
+  recipeQuantity: number;
+  recipe: { id: string; name: string; slug: string; image: string | null };
+}
+
 export interface ShoppingList extends ShoppingListSummary {
   listItems: ShoppingListItem[];
-  recipeReferences: { recipeId: string; recipeQuantity: number }[];
+  recipeReferences: ShoppingListRecipeRef[];
 }
 
 export interface Cookbook {
