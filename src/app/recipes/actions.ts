@@ -1,13 +1,43 @@
 "use server";
 
-import { createRecipe, createRecipeFromUrl } from "@/lib/mealie";
+import {
+  createRecipe,
+  createRecipeFromUrl,
+  updateRecipeRating,
+  updateRecipeTags,
+  updateRecipeCategories,
+} from "@/lib/mealie";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+
+export async function setRecipeRatingAction(slug: string, rating: number) {
+  await updateRecipeRating(slug, rating);
+  revalidatePath(`/recipes/${slug}`);
+  revalidatePath("/recipes");
+}
 
 export async function importRecipeFromUrlAction(url: string) {
   const slug = await createRecipeFromUrl(url);
   revalidatePath("/recipes");
   redirect(`/recipes/${slug}`);
+}
+
+export async function updateRecipeTagsAction(
+  slug: string,
+  tags: { id: string; name: string; slug: string }[]
+) {
+  await updateRecipeTags(slug, tags);
+  revalidatePath(`/recipes/${slug}`);
+  revalidatePath("/recipes");
+}
+
+export async function updateRecipeCategoriesAction(
+  slug: string,
+  categories: { id: string; name: string; slug: string }[]
+) {
+  await updateRecipeCategories(slug, categories);
+  revalidatePath(`/recipes/${slug}`);
+  revalidatePath("/recipes");
 }
 
 export async function createRecipeAction(data: {

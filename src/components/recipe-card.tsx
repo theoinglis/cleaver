@@ -3,6 +3,7 @@ import { css } from "styled-system/css";
 import { RecipeSummary } from "@/lib/types";
 import { getRecipeImageUrl } from "@/lib/mealie";
 import { formatDuration } from "@/lib/format";
+import { StarRating } from "@/components/star-rating";
 
 export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
   const imageUrl = getRecipeImageUrl(recipe.id);
@@ -12,7 +13,8 @@ export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
     <Link
       href={`/recipes/${recipe.slug}`}
       className={css({
-        display: "block",
+        display: "flex",
+        flexDirection: "column",
         borderRadius: "16px",
         overflow: "hidden",
         bg: "white",
@@ -24,6 +26,7 @@ export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
         },
       })}
     >
+      {/* Image with title overlay */}
       <div
         className={css({
           position: "relative",
@@ -46,65 +49,73 @@ export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
             transition: "transform 0.3s ease",
           })}
         />
-      </div>
-      <div
-        className={css({
-          p: "16px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "8px",
-        })}
-      >
+        <div
+          className={css({
+            position: "absolute",
+            inset: 0,
+            bg: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.15) 40%, transparent 100%)",
+          })}
+        />
         <h3
           className={css({
+            position: "absolute",
+            bottom: "14px",
+            left: "16px",
+            right: "16px",
             fontSize: "16px",
             fontWeight: "600",
             lineHeight: "1.3",
-            color: "neutral.900",
+            color: "white",
             lineClamp: 2,
+            textShadow: "0 1px 4px rgba(0,0,0,0.3)",
           })}
         >
           {recipe.name}
         </h3>
-        <div
-          className={css({
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            flexWrap: "wrap",
-          })}
-        >
-          {time && (
-            <span
-              className={css({
-                fontSize: "13px",
-                color: "neutral.500",
-                display: "flex",
-                alignItems: "center",
-                gap: "4px",
-              })}
-            >
-              <ClockIcon />
-              {time}
-            </span>
-          )}
-          {recipe.recipeCategory?.slice(0, 2).map((cat) => (
-            <span
-              key={cat.id}
-              className={css({
-                fontSize: "12px",
-                color: "brand.700",
-                bg: "brand.50",
-                px: "8px",
-                py: "2px",
-                borderRadius: "999px",
-                fontWeight: "500",
-              })}
-            >
-              {cat.name}
-            </span>
-          ))}
-        </div>
+      </div>
+
+      {/* Footer: stars, time, categories */}
+      <div
+        className={css({
+          px: "16px",
+          py: "10px",
+          display: "flex",
+          alignItems: "center",
+          gap: "8px",
+          flexWrap: "wrap",
+        })}
+      >
+        <StarRating rating={recipe.rating} size={14} />
+        {time && (
+          <span
+            className={css({
+              fontSize: "13px",
+              color: "neutral.500",
+              display: "flex",
+              alignItems: "center",
+              gap: "4px",
+            })}
+          >
+            <ClockIcon />
+            {time}
+          </span>
+        )}
+        {recipe.recipeCategory?.slice(0, 2).map((cat) => (
+          <span
+            key={cat.id}
+            className={css({
+              fontSize: "12px",
+              color: "brand.700",
+              bg: "brand.50",
+              px: "8px",
+              py: "2px",
+              borderRadius: "999px",
+              fontWeight: "500",
+            })}
+          >
+            {cat.name}
+          </span>
+        ))}
       </div>
     </Link>
   );

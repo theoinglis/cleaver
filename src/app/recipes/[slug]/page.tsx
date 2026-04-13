@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
-import { getRecipe, getRecipeImageUrl, getShoppingLists } from "@/lib/mealie";
+import { getRecipe, getRecipeImageUrl, getShoppingLists, getCategories, getTags } from "@/lib/mealie";
 import { formatDuration } from "@/lib/format";
 import { Recipe } from "@/lib/types";
 import { RecipeActions } from "@/components/recipe-actions";
+import { StarRating } from "@/components/star-rating";
+import { EditableStarRating } from "@/components/editable-star-rating";
+import { RecipeTagEditor } from "@/components/recipe-tag-editor";
 
 function getServingsDisplay(recipe: Recipe): string | null {
   if (recipe.recipeYield) return recipe.recipeYield;
@@ -39,7 +42,8 @@ export default async function RecipePage({
     notFound();
   }
 
-  const { items: shoppingLists } = await getShoppingLists();
+  const [{ items: shoppingLists }, { items: allCategories }, { items: allTags }] =
+    await Promise.all([getShoppingLists(), getCategories(), getTags()]);
 
   const imageUrl = getRecipeImageUrl(recipe.id);
   const description = cleanDescription(recipe.description);
@@ -128,6 +132,13 @@ export default async function RecipePage({
             >
               {recipe.name}
             </h1>
+            <div className={css({ mt: "12px" })}>
+              <EditableStarRating
+                slug={recipe.slug}
+                rating={recipe.rating}
+                size={24}
+              />
+            </div>
             {description && (
               <p
                 className={css({
@@ -206,49 +217,27 @@ export default async function RecipePage({
         />
 
         {/* Categories / tags */}
-        {(recipe.recipeCategory?.length > 0 || recipe.tags?.length > 0) && (
-          <div
-            className={css({
-              display: "flex",
-              gap: "8px",
-              flexWrap: "wrap",
-              mb: "32px",
-            })}
-          >
-            {recipe.recipeCategory?.map((cat) => (
-              <span
-                key={cat.id}
-                className={css({
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "brand.700",
-                  bg: "brand.50",
-                  px: "12px",
-                  py: "5px",
-                  borderRadius: "999px",
-                })}
-              >
-                {cat.name}
-              </span>
-            ))}
-            {recipe.tags?.map((tag) => (
-              <span
-                key={tag.id}
-                className={css({
-                  fontSize: "13px",
-                  fontWeight: "500",
-                  color: "neutral.600",
-                  bg: "neutral.100",
-                  px: "12px",
-                  py: "5px",
-                  borderRadius: "999px",
-                })}
-              >
-                {tag.name}
-              </span>
-            ))}
-          </div>
-        )}
+        <div
+          className={css({
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: "24px",
+            mb: "32px",
+          })}
+        >
+          <RecipeTagEditor
+            slug={recipe.slug}
+            type="category"
+            current={recipe.recipeCategory || []}
+            available={allCategories}
+          />
+          <RecipeTagEditor
+            slug={recipe.slug}
+            type="tag"
+            current={recipe.tags || []}
+            available={allTags}
+          />
+        </div>
 
         {/* Ingredients & Instructions */}
         <div

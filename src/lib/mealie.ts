@@ -7,6 +7,7 @@ import {
   ShoppingList,
   Cookbook,
   ParsedIngredient,
+  CategoryOrTag,
 } from "./types";
 
 const MEALIE_URL = process.env.MEALIE_URL!;
@@ -280,6 +281,21 @@ export async function createShoppingList(name: string): Promise<ShoppingList> {
   return res.json();
 }
 
+export async function updateRecipeRating(
+  slug: string,
+  rating: number
+): Promise<void> {
+  const res = await fetch(`${MEALIE_URL}/api/recipes/${slug}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({ rating }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to update recipe rating: ${res.status}`);
+  }
+}
+
 // Ingredient Parser
 
 export async function parseIngredients(
@@ -311,4 +327,104 @@ export async function addRecipeToShoppingList(
   }
 
   return res.json();
+}
+
+// Categories & Tags
+
+export async function getCategories(): Promise<PaginatedResponse<CategoryOrTag[]>> {
+  const res = await fetch(
+    `${MEALIE_URL}/api/organizers/categories?perPage=-1&orderBy=name&orderDirection=asc`,
+    { headers, next: { revalidate: 60 } }
+  );
+  if (!res.ok) throw new Error(`Failed to fetch categories: ${res.status}`);
+  return res.json();
+}
+
+export async function getTags(): Promise<PaginatedResponse<CategoryOrTag[]>> {
+  const res = await fetch(
+    `${MEALIE_URL}/api/organizers/tags?perPage=-1&orderBy=name&orderDirection=asc`,
+    { headers, next: { revalidate: 60 } }
+  );
+  if (!res.ok) throw new Error(`Failed to fetch tags: ${res.status}`);
+  return res.json();
+}
+
+export async function createCategory(name: string): Promise<CategoryOrTag> {
+  const res = await fetch(`${MEALIE_URL}/api/organizers/categories`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) throw new Error(`Failed to create category: ${res.status}`);
+  return res.json();
+}
+
+export async function createTag(name: string): Promise<CategoryOrTag> {
+  const res = await fetch(`${MEALIE_URL}/api/organizers/tags`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) throw new Error(`Failed to create tag: ${res.status}`);
+  return res.json();
+}
+
+export async function updateCategory(id: string, name: string): Promise<CategoryOrTag> {
+  const res = await fetch(`${MEALIE_URL}/api/organizers/categories/${id}`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ id, name }),
+  });
+  if (!res.ok) throw new Error(`Failed to update category: ${res.status}`);
+  return res.json();
+}
+
+export async function updateTag(id: string, name: string): Promise<CategoryOrTag> {
+  const res = await fetch(`${MEALIE_URL}/api/organizers/tags/${id}`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ id, name }),
+  });
+  if (!res.ok) throw new Error(`Failed to update tag: ${res.status}`);
+  return res.json();
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  const res = await fetch(`${MEALIE_URL}/api/organizers/categories/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  if (!res.ok) throw new Error(`Failed to delete category: ${res.status}`);
+}
+
+export async function deleteTag(id: string): Promise<void> {
+  const res = await fetch(`${MEALIE_URL}/api/organizers/tags/${id}`, {
+    method: "DELETE",
+    headers,
+  });
+  if (!res.ok) throw new Error(`Failed to delete tag: ${res.status}`);
+}
+
+export async function updateRecipeTags(
+  slug: string,
+  tags: { id: string; name: string; slug: string }[]
+): Promise<void> {
+  const res = await fetch(`${MEALIE_URL}/api/recipes/${slug}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({ tags }),
+  });
+  if (!res.ok) throw new Error(`Failed to update recipe tags: ${res.status}`);
+}
+
+export async function updateRecipeCategories(
+  slug: string,
+  categories: { id: string; name: string; slug: string }[]
+): Promise<void> {
+  const res = await fetch(`${MEALIE_URL}/api/recipes/${slug}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({ recipeCategory: categories }),
+  });
+  if (!res.ok) throw new Error(`Failed to update recipe categories: ${res.status}`);
 }
