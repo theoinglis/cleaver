@@ -195,6 +195,18 @@ export async function getShoppingList(id: string): Promise<ShoppingList> {
   return res.json();
 }
 
+export async function addShoppingListItem(
+  listId: string,
+  note: string
+): Promise<void> {
+  const res = await mealiePost("/api/households/shopping/items", {
+    shoppingListId: listId,
+    note,
+    checked: false,
+  });
+  if (!res.ok) throw new Error(`Failed to add shopping list item: ${res.status}`);
+}
+
 export async function updateShoppingListItem(
   listId: string,
   itemId: string,

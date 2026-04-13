@@ -4,6 +4,7 @@ import { css } from "styled-system/css";
 import { getShoppingList, parseIngredients } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { ShoppingItem } from "@/components/shopping-item";
+import { AddShoppingItem } from "@/components/add-shopping-item";
 import {
   ShoppingListItem,
   MergedShoppingListItem,
@@ -44,6 +45,19 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "star anise",
   ],
   "Vegetables & Greens": [
+    "lime juice",
+    "lemon juice",
+    "juice of",
+    "zest and juice",
+    "butter beans",
+    "kidney beans",
+    "black beans",
+    "cannellini beans",
+    "borlotti beans",
+    "broad beans",
+    "green beans",
+    "runner beans",
+    "baked beans",
     "onion",
     "garlic",
     "ginger",
@@ -180,6 +194,13 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "roti",
   ],
   Pantry: [
+    "chicken stock",
+    "beef stock",
+    "vegetable stock",
+    "lamb stock",
+    "fish stock",
+    "stock cube",
+    "stock pot",
     "oil",
     "vinegar",
     "salt",
@@ -229,6 +250,9 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "ice lolly",
     "fish finger",
     "frozen pizza",
+    "chips or potatoes",
+    "oven chips",
+    "chips",
   ],
   Drinks: [
     "juice",
@@ -352,6 +376,8 @@ export default async function ShoppingListPage({
       >
         {unchecked.length} remaining &middot; {checked.length} done
       </p>
+
+      <AddShoppingItem listId={id} />
 
       {/* Unchecked items grouped by category */}
       {grouped.map(({ label, color, items }) => (
@@ -524,14 +550,18 @@ async function enrichItems(
  */
 function matchCategory(foodName: string): string | null {
   const lower = foodName.toLowerCase();
+  // Find all matches, prefer the longest keyword match
+  let bestCategory: string | null = null;
+  let bestLength = 0;
   for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
     for (const keyword of keywords) {
-      if (lower.includes(keyword)) {
-        return category;
+      if (lower.includes(keyword) && keyword.length > bestLength) {
+        bestCategory = category;
+        bestLength = keyword.length;
       }
     }
   }
-  return null;
+  return bestCategory;
 }
 
 function collectRecipes(

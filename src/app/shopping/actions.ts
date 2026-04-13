@@ -2,6 +2,7 @@
 
 import {
   updateShoppingListItem,
+  addShoppingListItem,
   createShoppingList,
   addRecipeToShoppingList,
 } from "@/lib/mealie";
@@ -37,6 +38,13 @@ export async function createListAction(formData: FormData) {
   const list = await createShoppingList(name.trim());
   revalidatePath("/shopping");
   redirect(`/shopping/${list.id}`);
+}
+
+export async function addItemAction(listId: string, note: string) {
+  await initMealieAuth();
+  if (!note.trim()) return;
+  await addShoppingListItem(listId, note.trim());
+  revalidatePath(`/shopping/${listId}`);
 }
 
 export async function addRecipeToListAction(listId: string, recipeId: string) {
