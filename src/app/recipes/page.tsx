@@ -1,10 +1,10 @@
 import { css } from "styled-system/css";
 import { getRecipes } from "@/lib/mealie";
-import { RecipeCard } from "@/components/recipe-card";
 import { CreateRecipeButton } from "@/components/create-recipe-modal";
+import { RecipeSearch } from "@/components/recipe-search";
 
 export default async function RecipesPage() {
-  const { items: recipes, total } = await getRecipes(1, 50);
+  const { items: recipes, total } = await getRecipes(1, -1);
 
   return (
     <main
@@ -50,19 +50,7 @@ export default async function RecipesPage() {
         </div>
         <CreateRecipeButton />
       </div>
-      <div
-        className={css({
-          display: "grid",
-          gridTemplateColumns: "1fr",
-          gap: "24px",
-          sm: { gridTemplateColumns: "repeat(2, 1fr)" },
-          lg: { gridTemplateColumns: "repeat(3, 1fr)" },
-        })}
-      >
-        {recipes.map((recipe) => (
-          <RecipeCard key={recipe.id} recipe={recipe} />
-        ))}
-      </div>
+      <RecipeSearch recipes={recipes} />
     </main>
   );
 }

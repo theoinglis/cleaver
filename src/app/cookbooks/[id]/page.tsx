@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
 import { getCookbook, getRecipesByFilter } from "@/lib/mealie";
-import { RecipeCard } from "@/components/recipe-card";
+import { RecipeSearch } from "@/components/recipe-search";
 
 export default async function CookbookPage({
   params,
@@ -19,7 +19,7 @@ export default async function CookbookPage({
   }
 
   const { items: recipes, total } = cookbook.queryFilterString
-    ? await getRecipesByFilter(cookbook.queryFilterString)
+    ? await getRecipesByFilter(cookbook.queryFilterString, 1, -1)
     : { items: [], total: 0 };
 
   return (
@@ -81,21 +81,9 @@ export default async function CookbookPage({
         {total} {total === 1 ? "recipe" : "recipes"}
       </p>
 
-      <div
-        className={css({
-          display: "grid",
-          gridTemplateColumns: "1fr",
-          gap: "24px",
-          sm: { gridTemplateColumns: "repeat(2, 1fr)" },
-          lg: { gridTemplateColumns: "repeat(3, 1fr)" },
-        })}
-      >
-        {recipes.map((recipe) => (
-          <RecipeCard key={recipe.id} recipe={recipe} />
-        ))}
-      </div>
-
-      {recipes.length === 0 && (
+      {recipes.length > 0 ? (
+        <RecipeSearch recipes={recipes} />
+      ) : (
         <p
           className={css({
             fontSize: "15px",
