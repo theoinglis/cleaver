@@ -16,6 +16,16 @@ export async function toggleShoppingItem(
   await updateShoppingListItem(listId, itemId, checked);
 }
 
+export async function toggleMergedShoppingItems(
+  listId: string,
+  itemIds: string[],
+  checked: boolean
+) {
+  await Promise.all(
+    itemIds.map((id) => updateShoppingListItem(listId, id, checked))
+  );
+}
+
 export async function createListAction(formData: FormData) {
   const name = formData.get("name") as string;
   if (!name?.trim()) return;

@@ -2,17 +2,22 @@
 
 import { useTransition } from "react";
 import { css } from "styled-system/css";
-import { toggleShoppingItem } from "@/app/shopping/actions";
+import {
+  toggleShoppingItem,
+  toggleMergedShoppingItems,
+} from "@/app/shopping/actions";
 import { useRouter } from "next/navigation";
 
 export function ShoppingItem({
   listId,
   itemId,
+  sourceIds,
   display,
   checked: initialChecked,
 }: {
   listId: string;
   itemId: string;
+  sourceIds?: string[];
   display: string;
   checked: boolean;
 }) {
@@ -21,7 +26,11 @@ export function ShoppingItem({
 
   function handleToggle() {
     startTransition(async () => {
-      await toggleShoppingItem(listId, itemId, !initialChecked);
+      if (sourceIds && sourceIds.length > 1) {
+        await toggleMergedShoppingItems(listId, sourceIds, !initialChecked);
+      } else {
+        await toggleShoppingItem(listId, itemId, !initialChecked);
+      }
       router.refresh();
     });
   }
@@ -38,8 +47,6 @@ export function ShoppingItem({
         textAlign: "left",
         py: "12px",
         px: "4px",
-        borderBottom: "1px solid",
-        borderColor: "neutral.100",
         cursor: "pointer",
         bg: "transparent",
         border: "none",

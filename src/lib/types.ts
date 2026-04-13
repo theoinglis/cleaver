@@ -79,6 +79,12 @@ export interface ShoppingListItem {
   label: { id: string; name: string; color: string } | null;
 }
 
+export interface MergedShoppingListItem extends ShoppingListItem {
+  sourceIds: string[];
+  mergedQuantity: number;
+  mergedDisplay: string;
+}
+
 export interface ShoppingList extends ShoppingListSummary {
   listItems: ShoppingListItem[];
   recipeReferences: { recipeId: string; recipeQuantity: number }[];

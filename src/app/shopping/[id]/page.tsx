@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
 import { getShoppingList } from "@/lib/mealie";
 import { ShoppingItem } from "@/components/shopping-item";
-import { ShoppingListItem } from "@/lib/types";
+import { ShoppingListItem, MergedShoppingListItem } from "@/lib/types";
 
 export default async function ShoppingListPage({
   params,
@@ -22,8 +22,9 @@ export default async function ShoppingListPage({
   const unchecked = list.listItems.filter((item) => !item.checked);
   const checked = list.listItems.filter((item) => item.checked);
 
-  // Group unchecked items by label
-  const grouped = groupByLabel(unchecked);
+  // Merge duplicates, then group by label
+  const merged = mergeItems(unchecked);
+  const grouped = groupByLabel(merged);
 
   return (
     <main
@@ -74,11 +75,14 @@ export default async function ShoppingListPage({
       </p>
 
       {/* Unchecked items grouped by label */}
-      {grouped.map(({ label, items }) => (
+      {grouped.map(({ label, color, items }) => (
         <div key={label} className={css({ mb: "24px" })}>
           {label !== "Other" && (
             <h2
               className={css({
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
                 fontSize: "13px",
                 fontWeight: "600",
                 textTransform: "uppercase",
@@ -88,6 +92,17 @@ export default async function ShoppingListPage({
                 mt: "8px",
               })}
             >
+              {color && (
+                <span
+                  style={{ backgroundColor: color }}
+                  className={css({
+                    w: "8px",
+                    h: "8px",
+                    borderRadius: "50%",
+                    flexShrink: 0,
+                  })}
+                />
+              )}
               {label}
             </h2>
           )}
@@ -105,7 +120,8 @@ export default async function ShoppingListPage({
                 key={item.id}
                 listId={id}
                 itemId={item.id}
-                display={item.display || item.note}
+                sourceIds={item.sourceIds}
+                display={item.mergedDisplay}
                 checked={item.checked}
               />
             ))}
@@ -146,8 +162,7 @@ export default async function ShoppingListPage({
               bg: "white",
               borderRadius: "12px",
               px: "16px",
-              shadow:
-                "0 1px 3px rgba(0,0,0,0.04)",
+              shadow: "0 1px 3px rgba(0,0,0,0.04)",
               opacity: 0.7,
             })}
           >
@@ -167,15 +182,78 @@ export default async function ShoppingListPage({
   );
 }
 
+function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
+  const result: MergedShoppingListItem[] = [];
+  const foodGroups = new Map<string, ShoppingListItem[]>();
+
+  for (const item of items) {
+    if (item.food?.id) {
+      const unitKey = item.unit?.id || "_no_unit_";
+      const key = `${item.food.id}::${unitKey}`;
+      const group = foodGroups.get(key) || [];
+      group.push(item);
+      foodGroups.set(key, group);
+    } else {
+      // No food link — can't merge, pass through as-is
+      result.push({
+        ...item,
+        sourceIds: [item.id],
+        mergedQuantity: item.quantity,
+        mergedDisplay: item.display || item.note,
+      });
+    }
+  }
+
+  for (const group of foodGroups.values()) {
+    if (group.length === 1) {
+      const item = group[0];
+      result.push({
+        ...item,
+        sourceIds: [item.id],
+        mergedQuantity: item.quantity,
+        mergedDisplay: item.display || item.note,
+      });
+    } else {
+      // Merge: sum quantities, combine into one entry
+      const first = group[0];
+      const totalQty = group.reduce((sum, i) => sum + (i.quantity || 0), 0);
+      const unitStr = first.unit
+        ? first.unit.abbreviation || first.unit.name
+        : "";
+      const foodName = first.food?.name || first.note;
+      const display = totalQty
+        ? unitStr
+          ? `${totalQty} ${unitStr} ${foodName}`
+          : `${totalQty} ${foodName}`
+        : foodName;
+
+      result.push({
+        ...first,
+        sourceIds: group.map((i) => i.id),
+        mergedQuantity: totalQty,
+        mergedDisplay: display,
+      });
+    }
+  }
+
+  return result;
+}
+
 function groupByLabel(
-  items: ShoppingListItem[]
-): { label: string; items: ShoppingListItem[] }[] {
-  const groups = new Map<string, ShoppingListItem[]>();
+  items: MergedShoppingListItem[]
+): { label: string; color: string | null; items: MergedShoppingListItem[] }[] {
+  const groups = new Map<
+    string,
+    { color: string | null; items: MergedShoppingListItem[] }
+  >();
 
   for (const item of items) {
     const label = item.label?.name || "Other";
-    const existing = groups.get(label) || [];
-    existing.push(item);
+    const existing = groups.get(label) || {
+      color: item.label?.color || null,
+      items: [],
+    };
+    existing.items.push(item);
     groups.set(label, existing);
   }
 
@@ -187,5 +265,5 @@ function groupByLabel(
     return a.localeCompare(b);
   });
 
-  return entries.map(([label, items]) => ({ label, items }));
+  return entries.map(([label, { color, items }]) => ({ label, color, items }));
 }
