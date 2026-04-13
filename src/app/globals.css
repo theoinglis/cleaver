@@ -2,9 +2,9 @@
 
 @layer base {
   body {
-    background: #fafafa;
-    color: #171717;
-    font-family: var(--font-geist-sans), system-ui, sans-serif;
+    background: #f7f3ef;
+    color: #3a2820;
+    font-family: var(--font-nunito), system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

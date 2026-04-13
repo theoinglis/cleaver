@@ -10,6 +10,9 @@ const NAV_ITEMS = [
   { href: "/cookbooks", label: "Cookbooks", icon: ShelfIcon },
   { href: "/planner", label: "Planner", icon: CalendarIcon },
   { href: "/shopping", label: "Shopping", icon: CartIcon },
+];
+
+const BOTTOM_ITEMS = [
   { href: "/organizers", label: "Organise", icon: TagIcon },
 ];
 
@@ -24,77 +27,90 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
         minH: "100vh",
       })}
     >
-      {/* Sidebar — always visible, collapsed below lg */}
       <aside
-
-        style={{ width: collapsed ? 68 : 220 }}
+        style={{ width: collapsed ? 72 : 230 }}
         className={css({
           position: "sticky",
           top: 0,
           h: "100vh",
           zIndex: 50,
-          bg: "white",
-          borderRight: "1px solid",
-          borderColor: "neutral.200",
+          bg: "linear-gradient(180deg, #c4a08a 0%, #b8927c 100%)",
           display: "flex",
           flexDirection: "column",
-          transition: "width 0.2s ease",
+          transition: "width 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+          overflow: "hidden",
         })}
       >
         {/* Logo */}
         <div
           className={css({
             px: "16px",
-            py: "18px",
+            py: "20px",
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
-            borderBottom: "1px solid",
-            borderColor: "neutral.100",
+            gap: "12px",
+            justifyContent: collapsed ? "center" : "flex-start",
           })}
         >
-          {!collapsed && (
-            <Link
-              href="/recipes"
-              className={css({
-                fontSize: "18px",
-                fontWeight: "700",
-                letterSpacing: "-0.02em",
-                color: "neutral.900",
-              })}
-            >
-              Mealie
-            </Link>
-          )}
-          <button
-            onClick={() => setCollapsed(!collapsed)}
+          <Link
+            href="/recipes"
             className={css({
-              bg: "transparent",
-              border: "none",
-              cursor: "pointer",
-              p: "4px",
-              color: "neutral.400",
-              _hover: { color: "neutral.600" },
               display: "flex",
               alignItems: "center",
-              justifyContent: "center",
-              mx: collapsed ? "auto" : undefined,
+              gap: "12px",
+              flexShrink: 0,
             })}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            <CollapseIcon flipped={collapsed} />
-          </button>
+            <div
+              className={css({
+                w: "36px",
+                h: "36px",
+                borderRadius: "10px",
+                bg: "rgba(255,255,255,0.25)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                shadow: "0 2px 8px rgba(0,0,0,0.08)",
+                flexShrink: 0,
+              })}
+            >
+              <LogoIcon />
+            </div>
+            {!collapsed && (
+              <span
+                className={css({
+                  fontSize: "18px",
+                  fontWeight: "700",
+                  letterSpacing: "-0.02em",
+                  color: "white",
+                  whiteSpace: "nowrap",
+                  textShadow: "0 1px 2px rgba(0,0,0,0.1)",
+                })}
+              >
+                Mealie
+              </span>
+            )}
+          </Link>
         </div>
 
-        {/* Nav links */}
+        {/* Divider */}
+        <div
+          className={css({
+            h: "1px",
+            mx: collapsed ? "16px" : "20px",
+            bg: "rgba(255,255,255,0.2)",
+          })}
+        />
+
+        {/* Main nav */}
         <nav
           className={css({
             flex: 1,
-            py: "8px",
+            py: "12px",
             display: "flex",
             flexDirection: "column",
             gap: "2px",
-            px: "8px",
+            px: "12px",
           })}
         >
           {NAV_ITEMS.map((item) => {
@@ -105,29 +121,148 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={css({
+                  position: "relative",
                   display: "flex",
                   alignItems: "center",
                   gap: "12px",
                   px: "12px",
                   py: "10px",
-                  borderRadius: "8px",
+                  borderRadius: "10px",
                   fontSize: "14px",
-                  fontWeight: "500",
-                  color: isActive ? "brand.700" : "neutral.600",
-                  bg: isActive ? "brand.50" : "transparent",
-                  _hover: { bg: isActive ? "brand.50" : "neutral.50" },
+                  fontWeight: isActive ? "700" : "600",
+                  color: isActive
+                    ? "white"
+                    : "rgba(58,40,32,0.6)",
+                  bg: isActive
+                    ? "rgba(255,255,255,0.22)"
+                    : "transparent",
+                  _hover: {
+                    bg: isActive
+                      ? "rgba(255,255,255,0.22)"
+                      : "rgba(255,255,255,0.12)",
+                    color: isActive ? "white" : "rgba(58,40,32,0.8)",
+                  },
                   transition: "all 0.15s ease",
-                  justifyContent: "center",
-                  lg: { justifyContent: collapsed ? "center" : "flex-start" },
+                  justifyContent: collapsed ? "center" : "flex-start",
+                  whiteSpace: "nowrap",
                 })}
                 title={item.label}
               >
-                <item.icon />
+                {isActive && (
+                  <div
+                    className={css({
+                      position: "absolute",
+                      left: 0,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      w: "3px",
+                      h: "20px",
+                      borderRadius: "0 3px 3px 0",
+                      bg: "white",
+                      shadow: "0 0 6px rgba(255,255,255,0.3)",
+                    })}
+                    style={{ left: collapsed ? -12 : -12 }}
+                  />
+                )}
+                <item.icon active={isActive} />
                 {!collapsed && item.label}
               </Link>
             );
           })}
         </nav>
+
+        {/* Bottom section */}
+        <div
+          className={css({
+            py: "8px",
+            px: "12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "2px",
+          })}
+        >
+          <div
+            className={css({
+              h: "1px",
+              mx: "4px",
+              mb: "8px",
+              bg: "rgba(255,255,255,0.2)",
+            })}
+          />
+          {BOTTOM_ITEMS.map((item) => {
+            const isActive =
+              pathname === item.href || pathname.startsWith(item.href + "/");
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={css({
+                  position: "relative",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  px: "12px",
+                  py: "10px",
+                  borderRadius: "10px",
+                  fontSize: "14px",
+                  fontWeight: isActive ? "700" : "600",
+                  color: isActive
+                    ? "white"
+                    : "rgba(58,40,32,0.6)",
+                  bg: isActive
+                    ? "rgba(255,255,255,0.22)"
+                    : "transparent",
+                  _hover: {
+                    bg: isActive
+                      ? "rgba(255,255,255,0.22)"
+                      : "rgba(255,255,255,0.12)",
+                    color: isActive ? "white" : "rgba(58,40,32,0.8)",
+                  },
+                  transition: "all 0.15s ease",
+                  justifyContent: collapsed ? "center" : "flex-start",
+                  whiteSpace: "nowrap",
+                })}
+                title={item.label}
+              >
+                <item.icon active={isActive} />
+                {!collapsed && item.label}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Collapse toggle */}
+        <div
+          className={css({
+            px: "12px",
+            py: "16px",
+            display: "flex",
+            justifyContent: collapsed ? "center" : "flex-end",
+          })}
+        >
+          <button
+            onClick={() => setCollapsed(!collapsed)}
+            className={css({
+              bg: "rgba(255,255,255,0.12)",
+              border: "1px solid rgba(255,255,255,0.15)",
+              borderRadius: "8px",
+              cursor: "pointer",
+              p: "6px",
+              color: "rgba(58,40,32,0.5)",
+              _hover: {
+                color: "rgba(58,40,32,0.8)",
+                bg: "rgba(255,255,255,0.2)",
+              },
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              transition: "all 0.15s ease",
+            })}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <CollapseIcon flipped={collapsed} />
+          </button>
+        </div>
       </aside>
 
       {/* Main content */}
@@ -141,41 +276,44 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
 function CollapseIcon({ flipped }: { flipped: boolean }) {
   return (
     <svg
-      width="18"
-      height="18"
+      width="16"
+      height="16"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      style={{ transform: flipped ? "rotate(180deg)" : undefined }}
+      style={{
+        transform: flipped ? "rotate(180deg)" : undefined,
+        transition: "transform 0.25s ease",
+      }}
     >
       <polyline points="15 18 9 12 15 6" />
     </svg>
   );
 }
 
-function MenuIcon() {
+function LogoIcon() {
   return (
     <svg
-      width="22"
-      height="22"
+      width="20"
+      height="20"
       viewBox="0 0 24 24"
       fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
+      stroke="white"
+      strokeWidth="1.2"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <line x1="3" y1="12" x2="21" y2="12" />
-      <line x1="3" y1="6" x2="21" y2="6" />
-      <line x1="3" y1="18" x2="21" y2="18" />
+      <path d="M6 1h8a4 4 0 0 1 4 4v8L6 18V1z" />
+      <circle cx="10" cy="5" r="1" fill="white" stroke="none" />
+      <path d="M6 20l5-2v5H6v-3z" />
     </svg>
   );
 }
 
-function BookIcon() {
+function BookIcon({ active }: { active?: boolean }) {
   return (
     <svg
       width="18"
@@ -183,7 +321,7 @@ function BookIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={active ? "2.2" : "1.8"}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -193,7 +331,7 @@ function BookIcon() {
   );
 }
 
-function ShelfIcon() {
+function ShelfIcon({ active }: { active?: boolean }) {
   return (
     <svg
       width="18"
@@ -201,7 +339,7 @@ function ShelfIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={active ? "2.2" : "1.8"}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -211,7 +349,7 @@ function ShelfIcon() {
   );
 }
 
-function CalendarIcon() {
+function CalendarIcon({ active }: { active?: boolean }) {
   return (
     <svg
       width="18"
@@ -219,7 +357,7 @@ function CalendarIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={active ? "2.2" : "1.8"}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -231,7 +369,7 @@ function CalendarIcon() {
   );
 }
 
-function CartIcon() {
+function CartIcon({ active }: { active?: boolean }) {
   return (
     <svg
       width="18"
@@ -239,7 +377,7 @@ function CartIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={active ? "2.2" : "1.8"}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -250,7 +388,7 @@ function CartIcon() {
   );
 }
 
-function TagIcon() {
+function TagIcon({ active }: { active?: boolean }) {
   return (
     <svg
       width="18"
@@ -258,7 +396,7 @@ function TagIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={active ? "2.2" : "1.8"}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
