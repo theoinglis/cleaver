@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
 import { getRecipe, getRecipeImageUrl, getShoppingLists, getCategories, getTags } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { formatDuration } from "@/lib/format";
 import { Recipe } from "@/lib/types";
 import { RecipeActions } from "@/components/recipe-actions";
@@ -34,6 +35,7 @@ export default async function RecipePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  await initMealieAuth();
 
   let recipe: Recipe;
   try {

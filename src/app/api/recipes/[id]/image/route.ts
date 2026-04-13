@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
+import { cookies } from "next/headers";
 
 const MEALIE_URL = process.env.MEALIE_URL!;
-const MEALIE_TOKEN = process.env.MEALIE_TOKEN!;
 
 export async function GET(
   _request: NextRequest,
@@ -10,8 +10,10 @@ export async function GET(
   const { id } = await params;
   const url = `${MEALIE_URL}/api/media/recipes/${id}/images/min-original.webp`;
 
+  const cookieStore = await cookies();
+  const token = cookieStore.get("mealie_token")?.value || process.env.MEALIE_TOKEN;
   const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${MEALIE_TOKEN}` },
+    headers: { Authorization: `Bearer ${token}` },
   });
 
   if (!res.ok) {

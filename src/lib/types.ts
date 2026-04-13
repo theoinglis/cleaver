@@ -139,3 +139,31 @@ export interface PaginatedResponse<T> {
   next: string | null;
   previous: string | null;
 }
+
+// User & Auth types
+
+export interface User {
+  id: string;
+  username: string;
+  fullName: string;
+  email: string;
+  admin: boolean;
+  group: string;
+  household: string;
+  groupId: string;
+  groupSlug: string;
+  householdId: string;
+  householdSlug: string;
+  authMethod: "Mealie" | "LDAP" | "OIDC";
+  advanced: boolean;
+  canInvite: boolean;
+  canManage: boolean;
+  canManageHousehold: boolean;
+  canOrganize: boolean;
+  cacheKey: string;
+}
+
+export interface AuthToken {
+  access_token: string;
+  token_type: string;
+}

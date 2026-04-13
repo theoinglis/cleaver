@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { css } from "styled-system/css";
+import type { User } from "@/lib/types";
+import { UserMenu } from "./user-menu";
 
 const NAV_ITEMS = [
   { href: "/recipes", label: "Recipes", icon: BookIcon },
@@ -16,9 +18,14 @@ const BOTTOM_ITEMS = [
   { href: "/organizers", label: "Organise", icon: TagIcon },
 ];
 
-export function Sidebar({ children }: { children: React.ReactNode }) {
+export function Sidebar({ children, user }: { children: React.ReactNode; user?: User | null }) {
   const [collapsed, setCollapsed] = useState(true);
   const pathname = usePathname();
+
+  // Don't show sidebar on login page
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
 
   return (
     <div
@@ -230,6 +237,26 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
             );
           })}
         </div>
+
+        {/* User menu */}
+        {user && (
+          <div
+            className={css({
+              px: "12px",
+              pb: "4px",
+            })}
+          >
+            <div
+              className={css({
+                h: "1px",
+                mx: "4px",
+                mb: "8px",
+                bg: "rgba(255,255,255,0.2)",
+              })}
+            />
+            <UserMenu user={user} collapsed={collapsed} />
+          </div>
+        )}
 
         {/* Collapse toggle */}
         <div

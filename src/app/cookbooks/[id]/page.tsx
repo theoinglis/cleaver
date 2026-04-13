@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
 import { getCookbook, getRecipesByFilter } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { RecipeSearch } from "@/components/recipe-search";
 
 export default async function CookbookPage({
@@ -10,6 +11,7 @@ export default async function CookbookPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await initMealieAuth();
 
   let cookbook;
   try {

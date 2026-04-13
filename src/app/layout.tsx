@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Nunito, Geist_Mono } from "next/font/google";
 import { Sidebar } from "@/components/sidebar";
+import { getCurrentUser } from "@/lib/auth";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -18,15 +19,17 @@ export const metadata: Metadata = {
   description: "Your recipe collection",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const user = await getCurrentUser();
+
   return (
     <html lang="en" className={`${nunito.variable} ${geistMono.variable}`}>
       <body>
-        <Sidebar>{children}</Sidebar>
+        <Sidebar user={user}>{children}</Sidebar>
       </body>
     </html>
   );

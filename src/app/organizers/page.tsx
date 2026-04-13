@@ -1,8 +1,10 @@
 import { css } from "styled-system/css";
 import { getCategories, getTags } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { OrganizerList } from "@/components/organizer-list";
 
 export default async function OrganizersPage() {
+  await initMealieAuth();
   const [{ items: categories }, { items: tags }] = await Promise.all([
     getCategories(),
     getTags(),

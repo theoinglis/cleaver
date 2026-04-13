@@ -5,6 +5,7 @@ import {
   createShoppingList,
   addRecipeToShoppingList,
 } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -13,6 +14,7 @@ export async function toggleShoppingItem(
   itemId: string,
   checked: boolean
 ) {
+  await initMealieAuth();
   await updateShoppingListItem(listId, itemId, checked);
 }
 
@@ -21,12 +23,14 @@ export async function toggleMergedShoppingItems(
   itemIds: string[],
   checked: boolean
 ) {
+  await initMealieAuth();
   await Promise.all(
     itemIds.map((id) => updateShoppingListItem(listId, id, checked))
   );
 }
 
 export async function createListAction(formData: FormData) {
+  await initMealieAuth();
   const name = formData.get("name") as string;
   if (!name?.trim()) return;
 
@@ -36,6 +40,7 @@ export async function createListAction(formData: FormData) {
 }
 
 export async function addRecipeToListAction(listId: string, recipeId: string) {
+  await initMealieAuth();
   await addRecipeToShoppingList(listId, recipeId);
   revalidatePath(`/shopping/${listId}`);
 }

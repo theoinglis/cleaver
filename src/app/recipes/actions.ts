@@ -7,16 +7,19 @@ import {
   updateRecipeTags,
   updateRecipeCategories,
 } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 export async function setRecipeRatingAction(slug: string, rating: number) {
+  await initMealieAuth();
   await updateRecipeRating(slug, rating);
   revalidatePath(`/recipes/${slug}`);
   revalidatePath("/recipes");
 }
 
 export async function importRecipeFromUrlAction(url: string) {
+  await initMealieAuth();
   const slug = await createRecipeFromUrl(url);
   revalidatePath("/recipes");
   redirect(`/recipes/${slug}`);
@@ -26,6 +29,7 @@ export async function updateRecipeTagsAction(
   slug: string,
   tags: { id: string; name: string; slug: string }[]
 ) {
+  await initMealieAuth();
   await updateRecipeTags(slug, tags);
   revalidatePath(`/recipes/${slug}`);
   revalidatePath("/recipes");
@@ -35,6 +39,7 @@ export async function updateRecipeCategoriesAction(
   slug: string,
   categories: { id: string; name: string; slug: string }[]
 ) {
+  await initMealieAuth();
   await updateRecipeCategories(slug, categories);
   revalidatePath(`/recipes/${slug}`);
   revalidatePath("/recipes");
@@ -52,6 +57,7 @@ export async function createRecipeAction(data: {
   sourceBook: string;
   sourcePage: string;
 }) {
+  await initMealieAuth();
   const recipeIngredient = data.ingredients
     .split("\n")
     .map((line) => line.trim())

@@ -5,6 +5,7 @@ import {
   getRecipeImageUrl,
   getShoppingLists,
 } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { getWeekRange } from "@/lib/dates";
 import { MealPlanEntry } from "@/lib/types";
 import { AddMealButton } from "@/components/add-meal-form";
@@ -37,6 +38,7 @@ export default async function PlannerPage({
   searchParams: Promise<{ week?: string }>;
 }) {
   const { week } = await searchParams;
+  await initMealieAuth();
   const offset = week ? parseInt(week, 10) : 0;
   const { startDate, endDate, days } = getWeekRange(offset);
   const [{ items: entries }, { items: shoppingLists }] = await Promise.all([

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { css } from "styled-system/css";
 import { getShoppingLists } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { CreateListButton } from "@/components/create-list-form";
 
 export default async function ShoppingListsPage() {
+  await initMealieAuth();
   const { items: lists } = await getShoppingLists();
 
   return (

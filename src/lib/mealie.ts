@@ -11,35 +11,80 @@ import {
 } from "./types";
 
 const MEALIE_URL = process.env.MEALIE_URL!;
-const MEALIE_TOKEN = process.env.MEALIE_TOKEN!;
 
-const headers = {
-  Authorization: `Bearer ${MEALIE_TOKEN}`,
-  "Content-Type": "application/json",
-};
+// Token can be set at runtime by server components that read from cookies
+let _runtimeToken: string | null = null;
+
+export function setRuntimeToken(token: string | null) {
+  _runtimeToken = token;
+}
+
+function getHeaders(): Record<string, string> {
+  const token = _runtimeToken || process.env.MEALIE_TOKEN;
+  if (!token) throw new Error("Not authenticated");
+  return {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+}
+
+async function mealieGet(path: string, opts?: { revalidate?: number; cache?: RequestCache }) {
+  const headers = await getHeaders();
+  return fetch(`${MEALIE_URL}${path}`, {
+    headers,
+    ...(opts?.cache ? { cache: opts.cache } : opts?.revalidate !== undefined ? { next: { revalidate: opts.revalidate } } : {}),
+  });
+}
+
+async function mealiePost(path: string, body?: unknown) {
+  const headers = await getHeaders();
+  return fetch(`${MEALIE_URL}${path}`, {
+    method: "POST",
+    headers,
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+async function mealiePut(path: string, body: unknown) {
+  const headers = await getHeaders();
+  return fetch(`${MEALIE_URL}${path}`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
+async function mealiePatch(path: string, body: unknown) {
+  const headers = await getHeaders();
+  return fetch(`${MEALIE_URL}${path}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
+async function mealieDelete(path: string) {
+  const headers = await getHeaders();
+  return fetch(`${MEALIE_URL}${path}`, { method: "DELETE", headers });
+}
+
+// Recipes
 
 export async function getRecipes(
   page = 1,
   perPage = 30
 ): Promise<PaginatedResponse<RecipeSummary[]>> {
-  const url = `${MEALIE_URL}/api/recipes?page=${page}&perPage=${perPage}&orderBy=dateUpdated&orderDirection=desc`;
-  const res = await fetch(url, { headers, next: { revalidate: 60 } });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch recipes: ${res.status}`);
-  }
-
+  const res = await mealieGet(
+    `/api/recipes?page=${page}&perPage=${perPage}&orderBy=dateUpdated&orderDirection=desc`,
+    { revalidate: 60 }
+  );
+  if (!res.ok) throw new Error(`Failed to fetch recipes: ${res.status}`);
   return res.json();
 }
 
 export async function getRecipe(slug: string): Promise<Recipe> {
-  const url = `${MEALIE_URL}/api/recipes/${slug}`;
-  const res = await fetch(url, { headers, next: { revalidate: 60 } });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch recipe ${slug}: ${res.status}`);
-  }
-
+  const res = await mealieGet(`/api/recipes/${slug}`, { revalidate: 60 });
+  if (!res.ok) throw new Error(`Failed to fetch recipe ${slug}: ${res.status}`);
   return res.json();
 }
 
@@ -48,17 +93,9 @@ export function getRecipeImageUrl(recipeId: string): string {
 }
 
 export async function createRecipeFromUrl(url: string): Promise<string> {
-  const res = await fetch(`${MEALIE_URL}/api/recipes/create-url`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ url, includeTags: true }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Failed to import recipe from URL: ${res.status}`);
-  }
-
-  return res.json(); // returns slug
+  const res = await mealiePost("/api/recipes/create-url", { url, includeTags: true });
+  if (!res.ok) throw new Error(`Failed to import recipe from URL: ${res.status}`);
+  return res.json();
 }
 
 export async function createRecipe(data: {
@@ -71,20 +108,11 @@ export async function createRecipe(data: {
   totalTime?: string;
   recipeYield?: string;
 }): Promise<string> {
-  // Mealie creates a stub recipe with just the name, then we PATCH the rest
-  const createRes = await fetch(`${MEALIE_URL}/api/recipes`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ name: data.name }),
-  });
-
-  if (!createRes.ok) {
-    throw new Error(`Failed to create recipe: ${createRes.status}`);
-  }
+  const createRes = await mealiePost("/api/recipes", { name: data.name });
+  if (!createRes.ok) throw new Error(`Failed to create recipe: ${createRes.status}`);
 
   const slug: string = await createRes.json();
 
-  // Now patch with the full data
   if (
     data.description ||
     data.recipeIngredient?.length ||
@@ -94,23 +122,16 @@ export async function createRecipe(data: {
     data.totalTime ||
     data.recipeYield
   ) {
-    const patchRes = await fetch(`${MEALIE_URL}/api/recipes/${slug}`, {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify({
-        description: data.description || "",
-        recipeIngredient: data.recipeIngredient || [],
-        recipeInstructions: data.recipeInstructions || [],
-        prepTime: data.prepTime || null,
-        cookTime: data.cookTime || null,
-        totalTime: data.totalTime || null,
-        recipeYield: data.recipeYield || null,
-      }),
+    const patchRes = await mealiePatch(`/api/recipes/${slug}`, {
+      description: data.description || "",
+      recipeIngredient: data.recipeIngredient || [],
+      recipeInstructions: data.recipeInstructions || [],
+      prepTime: data.prepTime || null,
+      cookTime: data.cookTime || null,
+      totalTime: data.totalTime || null,
+      recipeYield: data.recipeYield || null,
     });
-
-    if (!patchRes.ok) {
-      throw new Error(`Failed to update recipe: ${patchRes.status}`);
-    }
+    if (!patchRes.ok) throw new Error(`Failed to update recipe: ${patchRes.status}`);
   }
 
   return slug;
@@ -119,24 +140,17 @@ export async function createRecipe(data: {
 // Cookbooks
 
 export async function getCookbooks(): Promise<PaginatedResponse<Cookbook[]>> {
-  const url = `${MEALIE_URL}/api/households/cookbooks?perPage=-1&orderBy=position&orderDirection=asc`;
-  const res = await fetch(url, { headers, next: { revalidate: 60 } });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch cookbooks: ${res.status}`);
-  }
-
+  const res = await mealieGet(
+    "/api/households/cookbooks?perPage=-1&orderBy=position&orderDirection=asc",
+    { revalidate: 60 }
+  );
+  if (!res.ok) throw new Error(`Failed to fetch cookbooks: ${res.status}`);
   return res.json();
 }
 
 export async function getCookbook(id: string): Promise<Cookbook> {
-  const url = `${MEALIE_URL}/api/households/cookbooks/${id}`;
-  const res = await fetch(url, { headers, next: { revalidate: 60 } });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch cookbook ${id}: ${res.status}`);
-  }
-
+  const res = await mealieGet(`/api/households/cookbooks/${id}`, { revalidate: 60 });
+  if (!res.ok) throw new Error(`Failed to fetch cookbook ${id}: ${res.status}`);
   return res.json();
 }
 
@@ -145,13 +159,11 @@ export async function getRecipesByFilter(
   page = 1,
   perPage = 50
 ): Promise<PaginatedResponse<RecipeSummary[]>> {
-  const url = `${MEALIE_URL}/api/recipes?page=${page}&perPage=${perPage}&queryFilter=${encodeURIComponent(queryFilter)}&orderBy=name&orderDirection=asc`;
-  const res = await fetch(url, { headers, next: { revalidate: 60 } });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch recipes by filter: ${res.status}`);
-  }
-
+  const res = await mealieGet(
+    `/api/recipes?page=${page}&perPage=${perPage}&queryFilter=${encodeURIComponent(queryFilter)}&orderBy=name&orderDirection=asc`,
+    { revalidate: 60 }
+  );
+  if (!res.ok) throw new Error(`Failed to fetch recipes by filter: ${res.status}`);
   return res.json();
 }
 
@@ -161,39 +173,25 @@ export async function getMealPlans(
   startDate: string,
   endDate: string
 ): Promise<PaginatedResponse<MealPlanEntry[]>> {
-  const url = `${MEALIE_URL}/api/households/mealplans?start_date=${startDate}&end_date=${endDate}&perPage=-1&orderBy=date&orderDirection=asc`;
-  const res = await fetch(url, { headers, next: { revalidate: 30 } });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch meal plans: ${res.status}`);
-  }
-
+  const res = await mealieGet(
+    `/api/households/mealplans?start_date=${startDate}&end_date=${endDate}&perPage=-1&orderBy=date&orderDirection=asc`,
+    { revalidate: 30 }
+  );
+  if (!res.ok) throw new Error(`Failed to fetch meal plans: ${res.status}`);
   return res.json();
 }
 
 // Shopping Lists
 
-export async function getShoppingLists(): Promise<
-  PaginatedResponse<ShoppingListSummary[]>
-> {
-  const url = `${MEALIE_URL}/api/households/shopping/lists?perPage=-1`;
-  const res = await fetch(url, { headers, next: { revalidate: 30 } });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch shopping lists: ${res.status}`);
-  }
-
+export async function getShoppingLists(): Promise<PaginatedResponse<ShoppingListSummary[]>> {
+  const res = await mealieGet("/api/households/shopping/lists?perPage=-1", { revalidate: 30 });
+  if (!res.ok) throw new Error(`Failed to fetch shopping lists: ${res.status}`);
   return res.json();
 }
 
 export async function getShoppingList(id: string): Promise<ShoppingList> {
-  const url = `${MEALIE_URL}/api/households/shopping/lists/${id}`;
-  const res = await fetch(url, { headers, next: { revalidate: 0 } });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch shopping list ${id}: ${res.status}`);
-  }
-
+  const res = await mealieGet(`/api/households/shopping/lists/${id}`, { revalidate: 0 });
+  if (!res.ok) throw new Error(`Failed to fetch shopping list ${id}: ${res.status}`);
   return res.json();
 }
 
@@ -202,24 +200,12 @@ export async function updateShoppingListItem(
   itemId: string,
   checked: boolean
 ): Promise<void> {
-  const itemUrl = `${MEALIE_URL}/api/households/shopping/items/${itemId}`;
-
-  // Fetch the full item first so we don't lose fields on PUT
-  const getRes = await fetch(itemUrl, { headers });
-  if (!getRes.ok) {
-    throw new Error(`Failed to fetch shopping item ${itemId}: ${getRes.status}`);
-  }
+  const getRes = await mealieGet(`/api/households/shopping/items/${itemId}`);
+  if (!getRes.ok) throw new Error(`Failed to fetch shopping item ${itemId}: ${getRes.status}`);
   const item = await getRes.json();
 
-  const res = await fetch(itemUrl, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify({ ...item, checked }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Failed to update shopping list item: ${res.status}`);
-  }
+  const res = await mealiePut(`/api/households/shopping/items/${itemId}`, { ...item, checked });
+  if (!res.ok) throw new Error(`Failed to update shopping list item: ${res.status}`);
 }
 
 // Mutations
@@ -230,88 +216,51 @@ export async function createMealPlanEntry(
   recipeId: string | null,
   title?: string
 ): Promise<MealPlanEntry> {
-  const url = `${MEALIE_URL}/api/households/mealplans`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ date, entryType, recipeId, title: title || "", text: "" }),
+  const res = await mealiePost("/api/households/mealplans", {
+    date, entryType, recipeId, title: title || "", text: "",
   });
-
-  if (!res.ok) {
-    throw new Error(`Failed to create meal plan entry: ${res.status}`);
-  }
-
+  if (!res.ok) throw new Error(`Failed to create meal plan entry: ${res.status}`);
   return res.json();
 }
 
 export async function deleteMealPlanEntry(id: number): Promise<void> {
-  const url = `${MEALIE_URL}/api/households/mealplans/${id}`;
-  const res = await fetch(url, { method: "DELETE", headers });
-
-  if (!res.ok) {
-    throw new Error(`Failed to delete meal plan entry: ${res.status}`);
-  }
+  const res = await mealieDelete(`/api/households/mealplans/${id}`);
+  if (!res.ok) throw new Error(`Failed to delete meal plan entry: ${res.status}`);
 }
 
 export async function searchRecipes(
   query: string
 ): Promise<PaginatedResponse<RecipeSummary[]>> {
-  const url = `${MEALIE_URL}/api/recipes?search=${encodeURIComponent(query)}&perPage=10&orderBy=name&orderDirection=asc`;
-  const res = await fetch(url, { headers, cache: "no-store" });
-
-  if (!res.ok) {
-    throw new Error(`Failed to search recipes: ${res.status}`);
-  }
-
+  const res = await mealieGet(
+    `/api/recipes?search=${encodeURIComponent(query)}&perPage=10&orderBy=name&orderDirection=asc`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(`Failed to search recipes: ${res.status}`);
   return res.json();
 }
 
 export async function createShoppingList(name: string): Promise<ShoppingList> {
-  const url = `${MEALIE_URL}/api/households/shopping/lists`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ name }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Failed to create shopping list: ${res.status}`);
-  }
-
+  const res = await mealiePost("/api/households/shopping/lists", { name });
+  if (!res.ok) throw new Error(`Failed to create shopping list: ${res.status}`);
   return res.json();
 }
 
-export async function updateRecipeRating(
-  slug: string,
-  rating: number
-): Promise<void> {
-  const res = await fetch(`${MEALIE_URL}/api/recipes/${slug}`, {
-    method: "PATCH",
-    headers,
-    body: JSON.stringify({ rating }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Failed to update recipe rating: ${res.status}`);
-  }
+export async function updateRecipeRating(slug: string, rating: number): Promise<void> {
+  const res = await mealiePatch(`/api/recipes/${slug}`, { rating });
+  if (!res.ok) throw new Error(`Failed to update recipe rating: ${res.status}`);
 }
 
 // Ingredient Parser
 
-export async function parseIngredients(
-  ingredients: string[]
-): Promise<ParsedIngredient[]> {
+export async function parseIngredients(ingredients: string[]): Promise<ParsedIngredient[]> {
+  const headers = await getHeaders();
   const res = await fetch(`${MEALIE_URL}/api/parser/ingredients`, {
     method: "POST",
     headers,
     body: JSON.stringify({ ingredients, parser: "nlp" }),
     cache: "no-store",
   });
-
-  if (!res.ok) {
-    throw new Error(`Failed to parse ingredients: ${res.status}`);
-  }
-
+  if (!res.ok) throw new Error(`Failed to parse ingredients: ${res.status}`);
   return res.json();
 }
 
@@ -319,89 +268,64 @@ export async function addRecipeToShoppingList(
   listId: string,
   recipeId: string
 ): Promise<ShoppingList> {
-  const url = `${MEALIE_URL}/api/households/shopping/lists/${listId}/recipe/${recipeId}`;
-  const res = await fetch(url, { method: "POST", headers });
-
-  if (!res.ok) {
-    throw new Error(`Failed to add recipe to shopping list: ${res.status}`);
-  }
-
+  const res = await mealiePost(
+    `/api/households/shopping/lists/${listId}/recipe/${recipeId}`
+  );
+  if (!res.ok) throw new Error(`Failed to add recipe to shopping list: ${res.status}`);
   return res.json();
 }
 
 // Categories & Tags
 
 export async function getCategories(): Promise<PaginatedResponse<CategoryOrTag[]>> {
-  const res = await fetch(
-    `${MEALIE_URL}/api/organizers/categories?perPage=-1&orderBy=name&orderDirection=asc`,
-    { headers, next: { revalidate: 60 } }
+  const res = await mealieGet(
+    "/api/organizers/categories?perPage=-1&orderBy=name&orderDirection=asc",
+    { revalidate: 60 }
   );
   if (!res.ok) throw new Error(`Failed to fetch categories: ${res.status}`);
   return res.json();
 }
 
 export async function getTags(): Promise<PaginatedResponse<CategoryOrTag[]>> {
-  const res = await fetch(
-    `${MEALIE_URL}/api/organizers/tags?perPage=-1&orderBy=name&orderDirection=asc`,
-    { headers, next: { revalidate: 60 } }
+  const res = await mealieGet(
+    "/api/organizers/tags?perPage=-1&orderBy=name&orderDirection=asc",
+    { revalidate: 60 }
   );
   if (!res.ok) throw new Error(`Failed to fetch tags: ${res.status}`);
   return res.json();
 }
 
 export async function createCategory(name: string): Promise<CategoryOrTag> {
-  const res = await fetch(`${MEALIE_URL}/api/organizers/categories`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ name }),
-  });
+  const res = await mealiePost("/api/organizers/categories", { name });
   if (!res.ok) throw new Error(`Failed to create category: ${res.status}`);
   return res.json();
 }
 
 export async function createTag(name: string): Promise<CategoryOrTag> {
-  const res = await fetch(`${MEALIE_URL}/api/organizers/tags`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ name }),
-  });
+  const res = await mealiePost("/api/organizers/tags", { name });
   if (!res.ok) throw new Error(`Failed to create tag: ${res.status}`);
   return res.json();
 }
 
 export async function updateCategory(id: string, name: string): Promise<CategoryOrTag> {
-  const res = await fetch(`${MEALIE_URL}/api/organizers/categories/${id}`, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify({ id, name }),
-  });
+  const res = await mealiePut(`/api/organizers/categories/${id}`, { id, name });
   if (!res.ok) throw new Error(`Failed to update category: ${res.status}`);
   return res.json();
 }
 
 export async function updateTag(id: string, name: string): Promise<CategoryOrTag> {
-  const res = await fetch(`${MEALIE_URL}/api/organizers/tags/${id}`, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify({ id, name }),
-  });
+  const res = await mealiePut(`/api/organizers/tags/${id}`, { id, name });
   if (!res.ok) throw new Error(`Failed to update tag: ${res.status}`);
   return res.json();
 }
 
 export async function deleteCategory(id: string): Promise<void> {
-  const res = await fetch(`${MEALIE_URL}/api/organizers/categories/${id}`, {
-    method: "DELETE",
-    headers,
-  });
+  const res = await mealieDelete(`/api/organizers/categories/${id}`);
   if (!res.ok) throw new Error(`Failed to delete category: ${res.status}`);
 }
 
 export async function deleteTag(id: string): Promise<void> {
-  const res = await fetch(`${MEALIE_URL}/api/organizers/tags/${id}`, {
-    method: "DELETE",
-    headers,
-  });
+  const res = await mealieDelete(`/api/organizers/tags/${id}`);
   if (!res.ok) throw new Error(`Failed to delete tag: ${res.status}`);
 }
 
@@ -409,11 +333,7 @@ export async function updateRecipeTags(
   slug: string,
   tags: { id: string; name: string; slug: string }[]
 ): Promise<void> {
-  const res = await fetch(`${MEALIE_URL}/api/recipes/${slug}`, {
-    method: "PATCH",
-    headers,
-    body: JSON.stringify({ tags }),
-  });
+  const res = await mealiePatch(`/api/recipes/${slug}`, { tags });
   if (!res.ok) throw new Error(`Failed to update recipe tags: ${res.status}`);
 }
 
@@ -421,10 +341,6 @@ export async function updateRecipeCategories(
   slug: string,
   categories: { id: string; name: string; slug: string }[]
 ): Promise<void> {
-  const res = await fetch(`${MEALIE_URL}/api/recipes/${slug}`, {
-    method: "PATCH",
-    headers,
-    body: JSON.stringify({ recipeCategory: categories }),
-  });
+  const res = await mealiePatch(`/api/recipes/${slug}`, { recipeCategory: categories });
   if (!res.ok) throw new Error(`Failed to update recipe categories: ${res.status}`);
 }

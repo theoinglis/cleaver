@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
 import { getShoppingList, parseIngredients } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { ShoppingItem } from "@/components/shopping-item";
 import {
   ShoppingListItem,
@@ -276,6 +277,7 @@ export default async function ShoppingListPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await initMealieAuth();
 
   let list;
   try {

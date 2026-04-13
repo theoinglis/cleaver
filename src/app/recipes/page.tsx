@@ -1,9 +1,11 @@
 import { css } from "styled-system/css";
 import { getRecipes } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { CreateRecipeButton } from "@/components/create-recipe-modal";
 import { RecipeSearch } from "@/components/recipe-search";
 
 export default async function RecipesPage() {
+  await initMealieAuth();
   const { items: recipes, total } = await getRecipes(1, -1);
 
   return (

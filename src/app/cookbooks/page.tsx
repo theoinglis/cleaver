@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { css } from "styled-system/css";
 import { getCookbooks, getRecipesByFilter, getRecipeImageUrl } from "@/lib/mealie";
+import { initMealieAuth } from "@/lib/mealie-auth";
 import { Cookbook, RecipeSummary } from "@/lib/types";
 
 // Fetch recipes for a cookbook (just enough for count + thumbnail previews)
@@ -24,6 +25,7 @@ async function getCookbookRecipes(
 }
 
 export default async function CookbooksPage() {
+  await initMealieAuth();
   const { items: cookbooks } = await getCookbooks();
 
   // Fetch recipe data for all cookbooks in parallel
