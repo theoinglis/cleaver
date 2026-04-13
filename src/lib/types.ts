@@ -83,6 +83,29 @@ export interface MergedShoppingListItem extends ShoppingListItem {
   sourceIds: string[];
   mergedQuantity: number;
   mergedDisplay: string;
+  parsedCategory?: string;
+}
+
+export interface ParsedIngredient {
+  input: string;
+  confidence: {
+    average: number;
+    quantity: number | null;
+    unit: number | null;
+    food: number | null;
+  };
+  ingredient: {
+    quantity: number | null;
+    unit: { id: string; name: string; abbreviation: string } | null;
+    food: {
+      id: string;
+      name: string;
+      labelId: string | null;
+      label: { id: string; name: string; color: string } | null;
+    } | null;
+    note: string;
+    display: string;
+  };
 }
 
 export interface ShoppingList extends ShoppingListSummary {

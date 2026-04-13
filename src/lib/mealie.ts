@@ -6,6 +6,7 @@ import {
   ShoppingListSummary,
   ShoppingList,
   Cookbook,
+  ParsedIngredient,
 } from "./types";
 
 const MEALIE_URL = process.env.MEALIE_URL!;
@@ -274,6 +275,25 @@ export async function createShoppingList(name: string): Promise<ShoppingList> {
 
   if (!res.ok) {
     throw new Error(`Failed to create shopping list: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+// Ingredient Parser
+
+export async function parseIngredients(
+  ingredients: string[]
+): Promise<ParsedIngredient[]> {
+  const res = await fetch(`${MEALIE_URL}/api/parser/ingredients`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ ingredients, parser: "nlp" }),
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to parse ingredients: ${res.status}`);
   }
 
   return res.json();

@@ -1,9 +1,274 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
-import { getShoppingList } from "@/lib/mealie";
+import { getShoppingList, parseIngredients } from "@/lib/mealie";
 import { ShoppingItem } from "@/components/shopping-item";
-import { ShoppingListItem, MergedShoppingListItem } from "@/lib/types";
+import {
+  ShoppingListItem,
+  MergedShoppingListItem,
+  ParsedIngredient,
+} from "@/lib/types";
+
+// Keyword-based category fallback when parser doesn't return a label
+const CATEGORY_KEYWORDS: Record<string, string[]> = {
+  "Herbs & Spices": [
+    "cumin",
+    "coriander",
+    "turmeric",
+    "paprika",
+    "cinnamon",
+    "garam masala",
+    "fenugreek",
+    "cardamom",
+    "clove",
+    "nutmeg",
+    "oregano",
+    "basil",
+    "thyme",
+    "rosemary",
+    "parsley",
+    "mint",
+    "dill",
+    "bay leaf",
+    "chilli flakes",
+    "cayenne",
+    "black pepper",
+    "pepper",
+    "saffron",
+    "allspice",
+    "mixed herbs",
+    "curry powder",
+    "five spice",
+    "star anise",
+  ],
+  "Vegetables & Greens": [
+    "onion",
+    "garlic",
+    "ginger",
+    "tomato",
+    "potato",
+    "carrot",
+    "spinach",
+    "lettuce",
+    "cucumber",
+    "pepper",
+    "chilli",
+    "lemon",
+    "lime",
+    "avocado",
+    "mushroom",
+    "courgette",
+    "zucchini",
+    "aubergine",
+    "eggplant",
+    "broccoli",
+    "cauliflower",
+    "cabbage",
+    "celery",
+    "leek",
+    "spring onion",
+    "shallot",
+    "beetroot",
+    "sweet potato",
+    "squash",
+    "pumpkin",
+    "corn",
+    "peas",
+    "beans",
+    "asparagus",
+    "kale",
+    "rocket",
+    "watercress",
+    "radish",
+    "turnip",
+    "parsnip",
+    "apple",
+    "banana",
+    "orange",
+    "mango",
+    "pineapple",
+    "berries",
+    "strawberry",
+    "blueberry",
+    "raspberry",
+    "grape",
+    "melon",
+    "pear",
+    "peach",
+    "plum",
+    "cherry",
+    "coconut",
+  ],
+  Meat: [
+    "chicken",
+    "beef",
+    "pork",
+    "lamb",
+    "mince",
+    "bacon",
+    "sausage",
+    "turkey",
+    "duck",
+    "ham",
+    "steak",
+    "chop",
+    "fillet",
+    "thigh",
+    "breast",
+    "drumstick",
+    "wing",
+    "rib",
+    "brisket",
+    "venison",
+  ],
+  Fish: [
+    "salmon",
+    "cod",
+    "tuna",
+    "prawn",
+    "shrimp",
+    "crab",
+    "lobster",
+    "mackerel",
+    "sardine",
+    "anchovy",
+    "squid",
+    "mussel",
+    "clam",
+    "haddock",
+    "sea bass",
+    "trout",
+    "fish",
+  ],
+  Dairy: [
+    "milk",
+    "cheese",
+    "butter",
+    "cream",
+    "yoghurt",
+    "yogurt",
+    "egg",
+    "paneer",
+    "creme fraiche",
+    "sour cream",
+    "mozzarella",
+    "cheddar",
+    "parmesan",
+    "feta",
+    "ricotta",
+    "mascarpone",
+    "ghee",
+  ],
+  Bakery: [
+    "bread",
+    "roll",
+    "baguette",
+    "naan",
+    "pitta",
+    "pita",
+    "tortilla",
+    "wrap",
+    "crumpet",
+    "muffin",
+    "croissant",
+    "brioche",
+    "sourdough",
+    "flatbread",
+    "chapati",
+    "roti",
+  ],
+  Pantry: [
+    "oil",
+    "vinegar",
+    "salt",
+    "sugar",
+    "flour",
+    "rice",
+    "pasta",
+    "noodle",
+    "lentil",
+    "chickpea",
+    "stock",
+    "bouillon",
+    "soy sauce",
+    "fish sauce",
+    "tomato paste",
+    "tomato puree",
+    "coconut milk",
+    "tin",
+    "can",
+    "semolina",
+    "cornflour",
+    "baking powder",
+    "baking soda",
+    "yeast",
+    "honey",
+    "maple syrup",
+    "jam",
+    "peanut butter",
+    "mustard",
+    "ketchup",
+    "mayonnaise",
+    "worcestershire",
+    "hot sauce",
+    "sesame oil",
+    "olive oil",
+    "vegetable oil",
+    "sunflower oil",
+    "couscous",
+    "quinoa",
+    "oats",
+    "cereal",
+    "breadcrumb",
+  ],
+  Frozen: [
+    "frozen",
+    "ice cream",
+    "ice lolly",
+    "fish finger",
+    "frozen pizza",
+  ],
+  Drinks: [
+    "juice",
+    "water",
+    "tea",
+    "coffee",
+    "beer",
+    "wine",
+    "cola",
+    "lemonade",
+    "squash",
+    "cordial",
+    "sparkling",
+    "soda",
+  ],
+};
+
+// Map keyword categories and Mealie labels to consistent display names.
+// Mealie labels take priority, so we map our keyword categories to match them.
+const LABEL_ALIASES: Record<string, string> = {
+  "produce": "Vegetables & Greens",
+  "fruits & vegetables": "Vegetables & Greens",
+  "fruit": "Fruit",
+  "fresh produce": "Vegetables & Greens",
+  "spices": "Herbs & Spices",
+  "seasonings": "Herbs & Spices",
+  "herbs": "Herbs & Spices",
+  "cooking oils": "Pantry",
+  "oils & vinegars": "Pantry",
+  "condiments": "Pantry",
+  "grains": "Pantry",
+  "pasta & grains": "Pantry",
+  "canned goods": "Pantry",
+  "baking": "Pantry",
+  "milk & cheese": "Dairy",
+  "eggs & dairy": "Dairy",
+  "poultry": "Meat",
+  "red meat": "Meat",
+  "seafood": "Fish",
+  "bread": "Bakery",
+  "beverages": "Drinks",
+};
 
 export default async function ShoppingListPage({
   params,
@@ -22,9 +287,12 @@ export default async function ShoppingListPage({
   const unchecked = list.listItems.filter((item) => !item.checked);
   const checked = list.listItems.filter((item) => item.checked);
 
-  // Merge duplicates, then group by label
-  const merged = mergeItems(unchecked);
-  const grouped = groupByLabel(merged);
+  // Parse unlinked items via Mealie's NLP parser
+  const enriched = await enrichItems(unchecked);
+
+  // Merge duplicates, then group by category
+  const merged = mergeItems(enriched);
+  const grouped = groupByCategory(merged);
 
   return (
     <main
@@ -74,38 +342,36 @@ export default async function ShoppingListPage({
         {unchecked.length} remaining &middot; {checked.length} done
       </p>
 
-      {/* Unchecked items grouped by label */}
+      {/* Unchecked items grouped by category */}
       {grouped.map(({ label, color, items }) => (
         <div key={label} className={css({ mb: "24px" })}>
-          {label !== "Other" && (
-            <h2
-              className={css({
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                fontSize: "13px",
-                fontWeight: "600",
-                textTransform: "uppercase",
-                letterSpacing: "0.05em",
-                color: "neutral.400",
-                mb: "8px",
-                mt: "8px",
-              })}
-            >
-              {color && (
-                <span
-                  style={{ backgroundColor: color }}
-                  className={css({
-                    w: "8px",
-                    h: "8px",
-                    borderRadius: "50%",
-                    flexShrink: 0,
-                  })}
-                />
-              )}
-              {label}
-            </h2>
-          )}
+          <h2
+            className={css({
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: "13px",
+              fontWeight: "600",
+              textTransform: "uppercase",
+              letterSpacing: "0.05em",
+              color: "neutral.400",
+              mb: "8px",
+              mt: "8px",
+            })}
+          >
+            {color && (
+              <span
+                style={{ backgroundColor: color }}
+                className={css({
+                  w: "8px",
+                  h: "8px",
+                  borderRadius: "50%",
+                  flexShrink: 0,
+                })}
+              />
+            )}
+            {label}
+          </h2>
           <div
             className={css({
               bg: "white",
@@ -182,6 +448,80 @@ export default async function ShoppingListPage({
   );
 }
 
+/**
+ * Enrich items that don't have a linked food by calling Mealie's NLP parser.
+ * This gives us structured food names and potentially labels for categorization.
+ */
+async function enrichItems(
+  items: ShoppingListItem[]
+): Promise<ShoppingListItem[]> {
+  const unlinked = items.filter((item) => !item.food);
+  if (unlinked.length === 0) return items;
+
+  let parsed: ParsedIngredient[] = [];
+  try {
+    const texts = unlinked.map((item) => item.display || item.note);
+    parsed = await parseIngredients(texts);
+  } catch {
+    // Parser failed — return items as-is, keyword fallback will still work
+    return items;
+  }
+
+  // Build a map of item id → parsed result
+  const parsedMap = new Map<string, ParsedIngredient>();
+  unlinked.forEach((item, i) => {
+    if (parsed[i]) {
+      parsedMap.set(item.id, parsed[i]);
+    }
+  });
+
+  return items.map((item) => {
+    if (item.food) return item; // Already linked
+
+    const p = parsedMap.get(item.id);
+    if (!p?.ingredient?.food) return item; // Parser didn't find a food
+
+    return {
+      ...item,
+      food: {
+        id: p.ingredient.food.id,
+        name: p.ingredient.food.name,
+      },
+      unit: p.ingredient.unit
+        ? {
+            id: p.ingredient.unit.id,
+            name: p.ingredient.unit.name,
+            abbreviation: p.ingredient.unit.abbreviation,
+          }
+        : item.unit,
+      quantity: p.ingredient.quantity ?? item.quantity,
+      label: p.ingredient.food.label
+        ? {
+            id: p.ingredient.food.label.id,
+            name: p.ingredient.food.label.name,
+            color: p.ingredient.food.label.color,
+          }
+        : item.label,
+    };
+  });
+}
+
+/**
+ * Match a food name against the keyword category map.
+ * Returns the category name or null if no match.
+ */
+function matchCategory(foodName: string): string | null {
+  const lower = foodName.toLowerCase();
+  for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
+    for (const keyword of keywords) {
+      if (lower.includes(keyword)) {
+        return category;
+      }
+    }
+  }
+  return null;
+}
+
 function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
   const result: MergedShoppingListItem[] = [];
   const foodGroups = new Map<string, ShoppingListItem[]>();
@@ -195,11 +535,15 @@ function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
       foodGroups.set(key, group);
     } else {
       // No food link — can't merge, pass through as-is
+      const category =
+        matchCategory(item.display || item.note) ||
+        matchCategory(item.note);
       result.push({
         ...item,
         sourceIds: [item.id],
         mergedQuantity: item.quantity,
         mergedDisplay: item.display || item.note,
+        parsedCategory: category || undefined,
       });
     }
   }
@@ -207,11 +551,14 @@ function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
   for (const group of foodGroups.values()) {
     if (group.length === 1) {
       const item = group[0];
+      const category =
+        item.label?.name || matchCategory(item.food?.name || item.note);
       result.push({
         ...item,
         sourceIds: [item.id],
         mergedQuantity: item.quantity,
         mergedDisplay: item.display || item.note,
+        parsedCategory: category || undefined,
       });
     } else {
       // Merge: sum quantities, combine into one entry
@@ -226,12 +573,15 @@ function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
           ? `${totalQty} ${unitStr} ${foodName}`
           : `${totalQty} ${foodName}`
         : foodName;
+      const category =
+        first.label?.name || matchCategory(foodName);
 
       result.push({
         ...first,
         sourceIds: group.map((i) => i.id),
         mergedQuantity: totalQty,
         mergedDisplay: display,
+        parsedCategory: category || undefined,
       });
     }
   }
@@ -239,7 +589,7 @@ function mergeItems(items: ShoppingListItem[]): MergedShoppingListItem[] {
   return result;
 }
 
-function groupByLabel(
+function groupByCategory(
   items: MergedShoppingListItem[]
 ): { label: string; color: string | null; items: MergedShoppingListItem[] }[] {
   const groups = new Map<
@@ -248,7 +598,9 @@ function groupByLabel(
   >();
 
   for (const item of items) {
-    const label = item.label?.name || "Other";
+    // Priority: Mealie label > parsed category > keyword match > Other
+    const rawLabel = item.label?.name || item.parsedCategory || "Other";
+    const label = LABEL_ALIASES[rawLabel.toLowerCase()] || rawLabel;
     const existing = groups.get(label) || {
       color: item.label?.color || null,
       items: [],
