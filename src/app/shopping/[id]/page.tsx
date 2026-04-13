@@ -15,6 +15,12 @@ import {
 // Keyword-based category fallback when parser doesn't return a label
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
   "Herbs & Spices": [
+    "kashmiri chilli",
+    "chilli powder",
+    "chilli flake",
+    "dried chilli",
+    "bay leaf",
+    "bay leaves",
     "cumin",
     "coriander",
     "turmeric",
@@ -49,6 +55,9 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "lemon juice",
     "juice of",
     "zest and juice",
+    "vegetable or salad",
+    "salad",
+    "tofu",
     "butter beans",
     "kidney beans",
     "black beans",
@@ -234,6 +243,14 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "mayonnaise",
     "worcestershire",
     "hot sauce",
+    "black bean sauce",
+    "hoisin sauce",
+    "oyster sauce",
+    "teriyaki sauce",
+    "sweet chilli sauce",
+    "sriracha",
+    "tahini",
+    "miso",
     "sesame oil",
     "olive oil",
     "vegetable oil",
@@ -243,6 +260,21 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "oats",
     "cereal",
     "breadcrumb",
+    "cashew",
+    "almond",
+    "walnut",
+    "pecan",
+    "pistachio",
+    "pine nut",
+    "peanut",
+    "hazelnut",
+    "nut",
+    "seed",
+    "pumpkin seed",
+    "sesame seed",
+    "sunflower seed",
+    "flaxseed",
+    "chia seed",
   ],
   Frozen: [
     "frozen",
@@ -253,6 +285,8 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "chips or potatoes",
     "oven chips",
     "chips",
+    "ready-made pie",
+    "ready-made pies",
   ],
   Drinks: [
     "juice",
@@ -320,7 +354,9 @@ export default async function ShoppingListPage({
   }
 
   const unchecked = list.listItems.filter((item) => !item.checked);
-  const checked = list.listItems.filter((item) => item.checked);
+  const checked = list.listItems
+    .filter((item) => item.checked)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   // Parse unlinked items via Mealie's NLP parser
   const enriched = await enrichItems(unchecked);

@@ -85,6 +85,7 @@ export interface ShoppingListItem {
   labelId: string | null;
   label: { id: string; name: string; color: string } | null;
   recipeReferences: ShoppingListItemRecipeRef[];
+  updatedAt: string;
 }
 
 export interface MergedShoppingListItem extends ShoppingListItem {
