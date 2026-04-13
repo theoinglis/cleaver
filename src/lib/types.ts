@@ -123,6 +123,13 @@ export interface Cookbook {
   queryFilterString: string;
 }
 
+export interface CategoryOrTag {
+  id: string;
+  groupId: string;
+  name: string;
+  slug: string;
+}
+
 export interface PaginatedResponse<T> {
   page: number;
   per_page: number;

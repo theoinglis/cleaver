@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/cookbooks", label: "Cookbooks", icon: ShelfIcon },
   { href: "/planner", label: "Planner", icon: CalendarIcon },
   { href: "/shopping", label: "Shopping", icon: CartIcon },
+  { href: "/organizers", label: "Organise", icon: TagIcon },
 ];
 
 export function Sidebar({ children }: { children: React.ReactNode }) {
@@ -245,6 +246,24 @@ function CartIcon() {
       <circle cx="9" cy="21" r="1" />
       <circle cx="20" cy="21" r="1" />
       <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+    </svg>
+  );
+}
+
+function TagIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+      <line x1="7" y1="7" x2="7.01" y2="7" />
     </svg>
   );
 }
