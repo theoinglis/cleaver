@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { css } from "styled-system/css";
 import { RecipeSummary } from "@/lib/types";
 import { RecipeCard } from "@/components/recipe-card";
+import { StaggerContainer, StaggerItem } from "@/components/motion";
 
 type SortOption =
   | "dateAdded-desc"
@@ -525,7 +526,8 @@ export function RecipeSearch({
       )}
 
       {/* Recipe grid */}
-      <div
+      <StaggerContainer
+        key={`${sort}-${query}-${[...selectedCategories].join()}-${[...selectedTags].join()}-${showFavourites}`}
         className={css({
           display: "grid",
           gridTemplateColumns: "1fr",
@@ -533,15 +535,18 @@ export function RecipeSearch({
           sm: { gridTemplateColumns: "repeat(2, 1fr)" },
           lg: { gridTemplateColumns: "repeat(3, 1fr)" },
         })}
+        stagger={0.03}
+        delay={0.05}
       >
         {filtered.map((recipe) => (
-          <RecipeCard
-            key={recipe.id}
-            recipe={recipe}
-            isFavourite={favouriteSet.has(recipe.id)}
-          />
+          <StaggerItem key={recipe.id}>
+            <RecipeCard
+              recipe={recipe}
+              isFavourite={favouriteSet.has(recipe.id)}
+            />
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerContainer>
 
       {filtered.length === 0 && hasFilters && (
         <p

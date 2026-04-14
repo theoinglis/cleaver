@@ -4,6 +4,7 @@ import {
   createRecipe,
   createRecipeFromUrl,
   createRecipeFromImage,
+  scrapeRecipeImage,
   updateRecipeRating,
   updateRecipeTags,
   updateRecipeCategories,
@@ -20,6 +21,13 @@ import { redirect } from "next/navigation";
 export async function setRecipeRatingAction(slug: string, rating: number) {
   await initMealieAuth();
   await updateRecipeRating(slug, rating);
+  revalidatePath(`/recipes/${slug}`);
+  revalidatePath("/recipes");
+}
+
+export async function setRecipeImageFromUrlAction(slug: string, imageUrl: string) {
+  await initMealieAuth();
+  await scrapeRecipeImage(slug, imageUrl);
   revalidatePath(`/recipes/${slug}`);
   revalidatePath("/recipes");
 }

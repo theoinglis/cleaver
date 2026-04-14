@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
@@ -13,6 +14,7 @@ import { RecipeTagEditor } from "@/components/recipe-tag-editor";
 import { FavouriteButton } from "@/components/favourite-button";
 import { RecipeScaler } from "@/components/recipe-scaler";
 import { RecipePlaceholder } from "@/components/recipe-placeholder";
+import { ImageSearchButton } from "@/components/image-search-button";
 import { RecipeComments } from "@/components/recipe-comments";
 import { WakeLock } from "@/components/wake-lock";
 
@@ -96,31 +98,35 @@ export default async function RecipePage({
           overflow: "hidden",
         })}
       >
-        {hasImage ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={imageUrl!}
-              alt={recipe.name}
-              className={css({
-                position: "absolute",
-                inset: 0,
-                w: "100%",
-                h: "100%",
-                objectFit: "cover",
-              })}
-            />
-            <div
-              className={css({
-                position: "absolute",
-                inset: 0,
-                bg: "linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.2) 50%, transparent 100%)",
-              })}
-            />
-          </>
-        ) : (
-          <RecipePlaceholder name={recipe.name} />
-        )}
+        <ViewTransition name={`recipe-image-${recipe.id}`}>
+          <div className={css({ position: "absolute", inset: 0 })}>
+            {hasImage ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageUrl!}
+                  alt={recipe.name}
+                  className={css({
+                    position: "absolute",
+                    inset: 0,
+                    w: "100%",
+                    h: "100%",
+                    objectFit: "cover",
+                  })}
+                />
+                <div
+                  className={css({
+                    position: "absolute",
+                    inset: 0,
+                    bg: "linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.2) 50%, transparent 100%)",
+                  })}
+                />
+              </>
+            ) : (
+              <RecipePlaceholder name={recipe.name} />
+            )}
+          </div>
+        </ViewTransition>
         <div
           className={css({
             position: "absolute",
@@ -149,19 +155,21 @@ export default async function RecipePage({
             >
               <ArrowLeftIcon /> Back to recipes
             </Link>
-            <h1
-              className={css({
-                fontSize: "28px",
-                sm: { fontSize: "40px" },
-                fontWeight: "700",
-                color: "white",
-                lineHeight: "1.15",
-                letterSpacing: "-0.02em",
-                textShadow: "0 2px 8px rgba(0,0,0,0.3)",
-              })}
-            >
-              {recipe.name}
-            </h1>
+            <ViewTransition name={`recipe-title-${recipe.id}`}>
+              <h1
+                className={css({
+                  fontSize: "28px",
+                  sm: { fontSize: "40px" },
+                  fontWeight: "700",
+                  color: "white",
+                  lineHeight: "1.15",
+                  letterSpacing: "-0.02em",
+                  textShadow: "0 2px 8px rgba(0,0,0,0.3)",
+                })}
+              >
+                {recipe.name}
+              </h1>
+            </ViewTransition>
             <div className={css({ mt: "12px", display: "flex", alignItems: "center", gap: "12px" })}>
               <EditableStarRating
                 slug={recipe.slug}
@@ -177,6 +185,14 @@ export default async function RecipePage({
                   _hover: { color: "white" },
                 })}
               />
+              {!hasImage && (
+                <ImageSearchButton
+                  slug={recipe.slug}
+                  recipeName={recipe.name}
+                  variant="inline"
+                  size={24}
+                />
+              )}
             </div>
             {description && (
               <p
@@ -198,6 +214,7 @@ export default async function RecipePage({
       </div>
 
       {/* Content */}
+      <ViewTransition enter="slide-up" default="none">
       <div
         className={css({
           maxW: "900px",
@@ -208,6 +225,7 @@ export default async function RecipePage({
         })}
       >
         {/* Meta bar */}
+
         <div
             className={css({
               display: "flex",
@@ -249,13 +267,17 @@ export default async function RecipePage({
             ))}
         </div>
 
+
         {/* Actions */}
+
         <RecipeActions
           recipeId={recipe.id}
           shoppingLists={shoppingLists.map((l) => ({ id: l.id, name: l.name }))}
         />
 
+
         {/* Categories / tags */}
+
         <div
           className={css({
             display: "grid",
@@ -278,7 +300,9 @@ export default async function RecipePage({
           />
         </div>
 
+
         {/* Ingredients & Instructions */}
+
         <div
           className={css({
             display: "grid",
@@ -388,6 +412,7 @@ export default async function RecipePage({
           )}
         </div>
 
+
         {/* Comments */}
         {user && (
           <div className={css({ mt: "40px" })}>
@@ -426,6 +451,7 @@ export default async function RecipePage({
           </div>
         )}
       </div>
+      </ViewTransition>
     </main>
   );
 }

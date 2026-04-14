@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import Link from "next/link";
 import { css } from "styled-system/css";
 import { RecipeSummary } from "@/lib/types";
@@ -6,6 +7,7 @@ import { formatDuration } from "@/lib/format";
 import { StarRating } from "@/components/star-rating";
 import { FavouriteButton } from "@/components/favourite-button";
 import { RecipePlaceholder } from "@/components/recipe-placeholder";
+import { ImageSearchButton } from "@/components/image-search-button";
 
 export function RecipeCard({
   recipe,
@@ -44,32 +46,39 @@ export function RecipeCard({
           bg: "neutral.200",
         })}
       >
-        {hasImage ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={imageUrl!}
-              alt={recipe.name}
-              loading="lazy"
-              className={css({
-                position: "absolute",
-                inset: 0,
-                w: "100%",
-                h: "100%",
-                objectFit: "cover",
-                transition: "transform 0.3s ease",
-              })}
-            />
-            <div
-              className={css({
-                position: "absolute",
-                inset: 0,
-                bg: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.15) 40%, transparent 100%)",
-              })}
-            />
-          </>
-        ) : (
-          <RecipePlaceholder name={recipe.name} />
+        <ViewTransition name={`recipe-image-${recipe.id}`}>
+          <div className={css({ position: "absolute", inset: 0 })}>
+            {hasImage ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageUrl!}
+                  alt={recipe.name}
+                  loading="lazy"
+                  className={css({
+                    position: "absolute",
+                    inset: 0,
+                    w: "100%",
+                    h: "100%",
+                    objectFit: "cover",
+                    transition: "transform 0.3s ease",
+                  })}
+                />
+                <div
+                  className={css({
+                    position: "absolute",
+                    inset: 0,
+                    bg: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.15) 40%, transparent 100%)",
+                  })}
+                />
+              </>
+            ) : (
+              <RecipePlaceholder name={recipe.name} />
+            )}
+          </div>
+        </ViewTransition>
+        {!hasImage && (
+          <ImageSearchButton slug={recipe.slug} recipeName={recipe.name} />
         )}
         <div
           className={css({
@@ -90,22 +99,24 @@ export function RecipeCard({
             })}
           />
         </div>
-        <h3
-          className={css({
-            position: "absolute",
-            bottom: "14px",
-            left: "16px",
-            right: "16px",
-            fontSize: "16px",
-            fontWeight: "600",
-            lineHeight: "1.3",
-            color: "white",
-            lineClamp: 2,
-            textShadow: "0 1px 4px rgba(0,0,0,0.3)",
-          })}
-        >
-          {recipe.name}
-        </h3>
+        <ViewTransition name={`recipe-title-${recipe.id}`}>
+          <h3
+            className={css({
+              position: "absolute",
+              bottom: "14px",
+              left: "16px",
+              right: "16px",
+              fontSize: "16px",
+              fontWeight: "600",
+              lineHeight: "1.3",
+              color: "white",
+              lineClamp: 2,
+              textShadow: "0 1px 4px rgba(0,0,0,0.3)",
+            })}
+          >
+            {recipe.name}
+          </h3>
+        </ViewTransition>
       </div>
 
       {/* Footer: stars, time, categories */}

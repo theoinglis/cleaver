@@ -97,6 +97,11 @@ export function getRecipeImageUrl(recipeId: string): string {
   return `/api/recipes/${recipeId}/image`;
 }
 
+export async function scrapeRecipeImage(slug: string, imageUrl: string): Promise<void> {
+  const res = await mealiePost(`/api/recipes/${slug}/image`, { url: imageUrl });
+  if (!res.ok) throw new Error(`Failed to set recipe image: ${res.status}`);
+}
+
 export async function createRecipeFromImage(formData: FormData): Promise<string> {
   const token = _runtimeToken || process.env.MEALIE_TOKEN;
   if (!token) throw new Error("Not authenticated");
