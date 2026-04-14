@@ -1,6 +1,7 @@
 import {
   Recipe,
   RecipeSummary,
+  RecipeComment,
   PaginatedResponse,
   MealPlanEntry,
   ShoppingListSummary,
@@ -260,6 +261,19 @@ export async function addFavourite(userId: string, slug: string): Promise<void> 
 export async function removeFavourite(userId: string, slug: string): Promise<void> {
   const res = await mealieDelete(`/api/users/${userId}/favorites/${slug}`);
   if (!res.ok) throw new Error(`Failed to remove favourite: ${res.status}`);
+}
+
+// Comments
+
+export async function addComment(recipeId: string, text: string): Promise<RecipeComment> {
+  const res = await mealiePost("/api/comments", { recipeId, text });
+  if (!res.ok) throw new Error(`Failed to add comment: ${res.status}`);
+  return res.json();
+}
+
+export async function deleteComment(commentId: string): Promise<void> {
+  const res = await mealieDelete(`/api/comments/${commentId}`);
+  if (!res.ok) throw new Error(`Failed to delete comment: ${res.status}`);
 }
 
 // Mutations

@@ -8,6 +8,8 @@ import {
   updateRecipeCategories,
   addFavourite,
   removeFavourite,
+  addComment,
+  deleteComment,
 } from "@/lib/mealie";
 import { getCurrentUser } from "@/lib/auth";
 import { initMealieAuth } from "@/lib/mealie-auth";
@@ -59,6 +61,18 @@ export async function toggleFavouriteAction(slug: string, isFavourite: boolean) 
     await addFavourite(user.id, slug);
   }
   revalidatePath("/recipes");
+  revalidatePath(`/recipes/${slug}`);
+}
+
+export async function addCommentAction(slug: string, recipeId: string, text: string) {
+  await initMealieAuth();
+  await addComment(recipeId, text);
+  revalidatePath(`/recipes/${slug}`);
+}
+
+export async function deleteCommentAction(slug: string, commentId: string) {
+  await initMealieAuth();
+  await deleteComment(commentId);
   revalidatePath(`/recipes/${slug}`);
 }
 

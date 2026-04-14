@@ -12,6 +12,7 @@ import { EditableStarRating } from "@/components/editable-star-rating";
 import { RecipeTagEditor } from "@/components/recipe-tag-editor";
 import { FavouriteButton } from "@/components/favourite-button";
 import { RecipeScaler } from "@/components/recipe-scaler";
+import { RecipeComments } from "@/components/recipe-comments";
 import { WakeLock } from "@/components/wake-lock";
 
 function getServingsDisplay(recipe: Recipe): string | null {
@@ -378,6 +379,18 @@ export default async function RecipePage({
             </p>
           )}
         </div>
+
+        {/* Comments */}
+        {user && (
+          <div className={css({ mt: "40px" })}>
+            <RecipeComments
+              slug={recipe.slug}
+              recipeId={recipe.id}
+              comments={recipe.comments || []}
+              currentUserId={user.id}
+            />
+          </div>
+        )}
 
         {/* Source link */}
         {recipe.orgURL && (

@@ -37,12 +37,28 @@ export interface RecipeSummary {
   dateUpdated: string;
 }
 
+export interface RecipeComment {
+  id: string;
+  recipeId: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+  userId: string;
+  user: {
+    id: string;
+    username: string;
+    admin: boolean;
+    fullName: string;
+  };
+}
+
 export interface Recipe extends RecipeSummary {
   recipeIngredient: RecipeIngredient[];
   recipeInstructions: RecipeInstruction[];
   orgURL: string | null;
   tools: { id: string; name: string; slug: string; onHand: boolean }[];
   notes: { title: string; text: string }[];
+  comments: RecipeComment[];
 }
 
 export interface MealPlanEntry {

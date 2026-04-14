@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { css } from "styled-system/css";
 import type { User } from "@/lib/types";
 import { UserMenu } from "./user-menu";
@@ -14,10 +15,7 @@ const NAV_ITEMS = [
   { href: "/shopping", label: "Shopping", icon: CartIcon },
 ];
 
-const MOBILE_NAV_ITEMS = [
-  ...NAV_ITEMS,
-  { href: "/settings", label: "Settings", icon: SettingsIcon },
-];
+// Mobile nav uses the same 4 items — profile replaces Settings
 
 export function Sidebar({ children, user }: { children: React.ReactNode; user?: User | null }) {
   const [collapsed, setCollapsed] = useState(true);
@@ -48,7 +46,7 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
           flexDirection: "column",
           transition: "width 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
           overflow: "hidden",
-          md: { display: "flex" },
+          sm: { display: "flex" },
         })}
       >
         {/* Logo */}
@@ -248,7 +246,7 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
           flex: 1,
           minW: 0,
           pb: "72px",
-          md: { pb: "0" },
+          sm: { pb: "0" },
         })}
       >
         {children}
@@ -268,10 +266,10 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
           justifyContent: "space-around",
           h: "64px",
           pb: "env(safe-area-inset-bottom)",
-          md: { display: "none" },
+          sm: { display: "none" },
         })}
       >
-        {MOBILE_NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.map((item) => {
           const isActive =
             item.href === "/"
               ? pathname === "/"
@@ -317,9 +315,203 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
             </Link>
           );
         })}
+        {user && <MobileProfileButton user={user} />}
       </nav>
     </div>
   );
+}
+
+function MobileProfileButton({ user }: { user: User }) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  const initials = user.fullName
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e: MouseEvent) {
+      if (
+        menuRef.current && !menuRef.current.contains(e.target as Node) &&
+        triggerRef.current && !triggerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
+
+  async function handleLogout() {
+    setOpen(false);
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
+  }
+
+  const menuItemStyle = css({
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    px: "14px",
+    py: "10px",
+    fontSize: "14px",
+    color: "neutral.700",
+    _hover: { bg: "neutral.50" },
+    transition: "background 0.1s",
+    w: "100%",
+  });
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        onClick={() => setOpen(!open)}
+        className={css({
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: "2px",
+          py: "6px",
+          px: "8px",
+          bg: "transparent",
+          border: "none",
+          cursor: "pointer",
+          color: open ? "white" : "rgba(58,40,32,0.4)",
+          transition: "color 0.15s ease",
+        })}
+      >
+        <div
+          className={css({
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            w: "28px",
+            h: "28px",
+            borderRadius: "50%",
+            bg: open ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.15)",
+            color: open ? "white" : "rgba(58,40,32,0.6)",
+            fontSize: "10px",
+            fontWeight: "700",
+            transition: "all 0.15s ease",
+          })}
+        >
+          {initials}
+        </div>
+        <span
+          className={css({
+            fontSize: "10px",
+            fontWeight: open ? "700" : "500",
+            letterSpacing: "0.01em",
+          })}
+        >
+          Profile
+        </span>
+      </button>
+
+      {open && createPortal(
+        <div
+          ref={menuRef}
+          className={css({
+            position: "fixed",
+            bottom: "72px",
+            right: "8px",
+            w: "220px",
+            bg: "white",
+            borderRadius: "12px",
+            shadow: "0 10px 40px rgba(139,90,60,0.15), 0 2px 10px rgba(0,0,0,0.06)",
+            border: "1px solid",
+            borderColor: "neutral.150",
+            overflow: "hidden",
+            zIndex: 1000,
+            mb: "env(safe-area-inset-bottom)",
+          })}
+        >
+          <div
+            className={css({
+              px: "14px",
+              py: "12px",
+              bg: "linear-gradient(135deg, rgba(196,160,138,0.08) 0%, rgba(184,146,124,0.04) 100%)",
+              borderBottom: "1px solid",
+              borderColor: "neutral.100",
+            })}
+          >
+            <div className={css({ fontSize: "14px", fontWeight: "700", color: "neutral.900" })}>
+              {user.fullName}
+            </div>
+            <div className={css({ fontSize: "12px", color: "neutral.400" })}>
+              {user.household}
+            </div>
+          </div>
+          <div className={css({ py: "4px" })}>
+            <Link href="/account" onClick={() => setOpen(false)} className={menuItemStyle}>
+              <MobileUserIcon /> Account
+            </Link>
+          </div>
+          <div className={css({ borderTop: "1px solid", borderColor: "neutral.100", py: "4px" })}>
+            <div className={css({ px: "14px", py: "6px", fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.05em", color: "neutral.400" })}>
+              Settings
+            </div>
+            <Link href="/settings?tab=general" onClick={() => setOpen(false)} className={menuItemStyle}>
+              <MobileSettingsIcon /> General
+            </Link>
+            <Link href="/settings?tab=members" onClick={() => setOpen(false)} className={menuItemStyle}>
+              <MobilePeopleIcon /> Members
+            </Link>
+            <Link href="/settings?tab=organise" onClick={() => setOpen(false)} className={menuItemStyle}>
+              <MobileTagIcon /> Categories & Tags
+            </Link>
+          </div>
+          <div className={css({ borderTop: "1px solid", borderColor: "neutral.100", py: "4px" })}>
+            <button
+              onClick={handleLogout}
+              className={css({
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                w: "100%",
+                px: "14px",
+                py: "10px",
+                fontSize: "14px",
+                color: "#dc2626",
+                bg: "transparent",
+                border: "none",
+                cursor: "pointer",
+                _hover: { bg: "#fef2f2" },
+                transition: "background 0.1s",
+                textAlign: "left",
+              })}
+            >
+              <MobileLogoutIcon /> Sign out
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
+function MobileUserIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>;
+}
+function MobileLogoutIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>;
+}
+function MobileSettingsIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
+}
+function MobilePeopleIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
+}
+function MobileTagIcon() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>;
 }
 
 function CollapseIcon({ flipped }: { flipped: boolean }) {
