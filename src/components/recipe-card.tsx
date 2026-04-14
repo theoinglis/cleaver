@@ -5,6 +5,7 @@ import { getRecipeImageUrl } from "@/lib/mealie";
 import { formatDuration } from "@/lib/format";
 import { StarRating } from "@/components/star-rating";
 import { FavouriteButton } from "@/components/favourite-button";
+import { RecipePlaceholder } from "@/components/recipe-placeholder";
 
 export function RecipeCard({
   recipe,
@@ -13,7 +14,8 @@ export function RecipeCard({
   recipe: RecipeSummary;
   isFavourite?: boolean;
 }) {
-  const imageUrl = getRecipeImageUrl(recipe.id);
+  const hasImage = !!recipe.image;
+  const imageUrl = hasImage ? getRecipeImageUrl(recipe.id) : null;
   const time = formatDuration(recipe.totalTime || recipe.cookTime);
 
   return (
@@ -42,27 +44,33 @@ export function RecipeCard({
           bg: "neutral.200",
         })}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={imageUrl}
-          alt={recipe.name}
-          loading="lazy"
-          className={css({
-            position: "absolute",
-            inset: 0,
-            w: "100%",
-            h: "100%",
-            objectFit: "cover",
-            transition: "transform 0.3s ease",
-          })}
-        />
-        <div
-          className={css({
-            position: "absolute",
-            inset: 0,
-            bg: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.15) 40%, transparent 100%)",
-          })}
-        />
+        {hasImage ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={imageUrl!}
+              alt={recipe.name}
+              loading="lazy"
+              className={css({
+                position: "absolute",
+                inset: 0,
+                w: "100%",
+                h: "100%",
+                objectFit: "cover",
+                transition: "transform 0.3s ease",
+              })}
+            />
+            <div
+              className={css({
+                position: "absolute",
+                inset: 0,
+                bg: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.15) 40%, transparent 100%)",
+              })}
+            />
+          </>
+        ) : (
+          <RecipePlaceholder name={recipe.name} />
+        )}
         <div
           className={css({
             position: "absolute",

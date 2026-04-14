@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { css } from "styled-system/css";
 import type { HouseholdPreferences, HouseholdStatistics } from "@/lib/types";
 import { updatePreferencesAction } from "@/app/settings/actions";
+import { InstallAppButton } from "./install-prompt";
 
 const DAYS = [
   "Sunday",
@@ -132,6 +133,52 @@ export function SettingsGeneral({
           <StatCard label="Members" value={statistics.totalUsers} />
           <StatCard label="Categories" value={statistics.totalCategories} />
           <StatCard label="Tags" value={statistics.totalTags} />
+        </div>
+      </section>
+
+      {/* Install App */}
+      <section>
+        <h2
+          className={css({
+            fontSize: "16px",
+            fontWeight: "700",
+            color: "neutral.900",
+            mb: "16px",
+            pb: "8px",
+            borderBottom: "1px solid",
+            borderColor: "neutral.100",
+          })}
+        >
+          App
+        </h2>
+        <div
+          className={css({
+            bg: "white",
+            borderRadius: "12px",
+            shadow: "0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)",
+            overflow: "hidden",
+          })}
+        >
+          <div
+            className={css({
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "16px",
+              px: "16px",
+              py: "14px",
+            })}
+          >
+            <div>
+              <p className={css({ fontSize: "14px", fontWeight: "600", color: "neutral.800" })}>
+                Install Cleaver
+              </p>
+              <p className={css({ fontSize: "13px", color: "neutral.400", mt: "2px" })}>
+                Add to your home screen for the best experience
+              </p>
+            </div>
+            <InstallAppButton />
+          </div>
         </div>
       </section>
 

@@ -97,6 +97,20 @@ export function getRecipeImageUrl(recipeId: string): string {
   return `/api/recipes/${recipeId}/image`;
 }
 
+export async function createRecipeFromImage(formData: FormData): Promise<string> {
+  const token = _runtimeToken || process.env.MEALIE_TOKEN;
+  if (!token) throw new Error("Not authenticated");
+  const res = await fetch(`${MEALIE_URL}/api/recipes/create/image`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+  if (!res.ok) throw new Error(`Failed to create recipe from image: ${res.status}`);
+  return res.json();
+}
+
 export async function createRecipeFromUrl(url: string): Promise<string> {
   const res = await mealiePost("/api/recipes/create-url", { url, includeTags: true });
   if (!res.ok) throw new Error(`Failed to import recipe from URL: ${res.status}`);

@@ -5,9 +5,10 @@ import { css } from "styled-system/css";
 import {
   createRecipeAction,
   importRecipeFromUrlAction,
+  importRecipeFromImageAction,
 } from "@/app/recipes/actions";
 
-type Source = null | "url" | "book";
+type Source = null | "url" | "book" | "photo";
 
 const inputStyles = css({
   w: "100%",
@@ -169,6 +170,7 @@ function CreateRecipeModal({ onClose }: { onClose: () => void }) {
         {/* Content */}
         {source === null && <SourcePicker onPick={setSource} />}
         {source === "url" && <UrlImportForm onClose={onClose} />}
+        {source === "photo" && <PhotoImportForm onClose={onClose} />}
         {source === "book" && <ManualRecipeForm onClose={onClose} />}
       </div>
     </div>
@@ -228,6 +230,48 @@ function SourcePicker({ onPick }: { onPick: (s: Source) => void }) {
           </div>
           <div className={css({ fontSize: "13px", color: "neutral.500", mt: "2px" })}>
             Paste a recipe link and we'll fill in the details
+          </div>
+        </div>
+      </button>
+      <button
+        onClick={() => onPick("photo")}
+        className={css({
+          display: "flex",
+          alignItems: "center",
+          gap: "14px",
+          px: "20px",
+          py: "16px",
+          border: "1px solid",
+          borderColor: "neutral.200",
+          borderRadius: "12px",
+          bg: "white",
+          cursor: "pointer",
+          textAlign: "left",
+          _hover: { bg: "neutral.50", borderColor: "neutral.300" },
+          transition: "all 0.15s ease",
+        })}
+      >
+        <span
+          className={css({
+            w: "40px",
+            h: "40px",
+            borderRadius: "10px",
+            bg: "brand.50",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "brand.500",
+            flexShrink: 0,
+          })}
+        >
+          <CameraIcon />
+        </span>
+        <div>
+          <div className={css({ fontSize: "15px", fontWeight: "600", color: "neutral.800" })}>
+            Scan a photo
+          </div>
+          <div className={css({ fontSize: "13px", color: "neutral.500", mt: "2px" })}>
+            Take a photo of a recipe from a book, card, or screen
           </div>
         </div>
       </button>
@@ -625,6 +669,262 @@ function ManualRecipeForm({ onClose }: { onClose: () => void }) {
         </button>
       </div>
     </form>
+  );
+}
+
+function PhotoImportForm({ onClose }: { onClose: () => void }) {
+  const [isPending, startTransition] = useTransition();
+  const [files, setFiles] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [error, setError] = useState("");
+
+  function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(e.target.files || []);
+    if (selected.length === 0) return;
+    setFiles((prev) => [...prev, ...selected]);
+    // Generate previews
+    selected.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setPreviews((prev) => [...prev, ev.target?.result as string]);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function removeFile(index: number) {
+    setFiles((prev) => prev.filter((_, i) => i !== index));
+    setPreviews((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (files.length === 0) return;
+    setError("");
+
+    startTransition(async () => {
+      try {
+        const formData = new FormData();
+        files.forEach((file) => formData.append("images", file));
+        await importRecipeFromImageAction(formData);
+      } catch {
+        setError("Failed to scan recipe. Make sure the image shows a clear recipe with readable text.");
+      }
+    });
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <div
+        className={css({
+          px: "24px",
+          py: "20px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "16px",
+        })}
+      >
+        {/* Drop zone / file input */}
+        <label
+          className={css({
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "8px",
+            py: "32px",
+            px: "16px",
+            border: "2px dashed",
+            borderColor: "neutral.200",
+            borderRadius: "12px",
+            cursor: "pointer",
+            transition: "all 0.15s",
+            _hover: { borderColor: "brand.300", bg: "brand.50" },
+          })}
+        >
+          <div
+            className={css({
+              w: "48px",
+              h: "48px",
+              borderRadius: "12px",
+              bg: "brand.50",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "brand.500",
+            })}
+          >
+            <CameraIcon />
+          </div>
+          <div className={css({ textAlign: "center" })}>
+            <p className={css({ fontSize: "14px", fontWeight: "600", color: "neutral.700" })}>
+              {files.length > 0 ? "Add more photos" : "Take or choose a photo"}
+            </p>
+            <p className={css({ fontSize: "12px", color: "neutral.400", mt: "2px" })}>
+              Photo of a recipe page, card, or handwritten recipe
+            </p>
+          </div>
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            multiple
+            onChange={handleFiles}
+            className={css({ display: "none" })}
+          />
+        </label>
+
+        {/* Previews */}
+        {previews.length > 0 && (
+          <div
+            className={css({
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(80px, 1fr))",
+              gap: "8px",
+            })}
+          >
+            {previews.map((src, i) => (
+              <div
+                key={i}
+                className={css({
+                  position: "relative",
+                  borderRadius: "8px",
+                  overflow: "hidden",
+                  aspectRatio: "1",
+                })}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={src}
+                  alt={`Photo ${i + 1}`}
+                  className={css({
+                    w: "100%",
+                    h: "100%",
+                    objectFit: "cover",
+                  })}
+                />
+                <button
+                  type="button"
+                  onClick={() => removeFile(i)}
+                  className={css({
+                    position: "absolute",
+                    top: "4px",
+                    right: "4px",
+                    w: "20px",
+                    h: "20px",
+                    borderRadius: "50%",
+                    bg: "rgba(0,0,0,0.6)",
+                    color: "white",
+                    border: "none",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "12px",
+                    lineHeight: 1,
+                    _hover: { bg: "rgba(0,0,0,0.8)" },
+                  })}
+                >
+                  &times;
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {error && (
+          <p className={css({ fontSize: "13px", color: "red.500" })}>{error}</p>
+        )}
+
+        {isPending && (
+          <div
+            className={css({
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              px: "12px",
+              py: "10px",
+              bg: "brand.50",
+              borderRadius: "8px",
+            })}
+          >
+            <div
+              className={css({
+                w: "16px",
+                h: "16px",
+                border: "2px solid",
+                borderColor: "brand.200",
+                borderTopColor: "brand.500",
+                borderRadius: "50%",
+                animation: "spin 0.8s linear infinite",
+              })}
+            />
+            <p className={css({ fontSize: "13px", color: "brand.700", fontWeight: "500" })}>
+              Scanning recipe with AI...
+            </p>
+          </div>
+        )}
+      </div>
+      <div
+        className={css({
+          px: "24px",
+          py: "16px",
+          borderTop: "1px solid",
+          borderColor: "neutral.100",
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: "8px",
+        })}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          className={css({
+            px: "16px",
+            py: "10px",
+            borderRadius: "8px",
+            bg: "transparent",
+            fontSize: "14px",
+            fontWeight: "500",
+            color: "neutral.500",
+            border: "1px solid",
+            borderColor: "neutral.200",
+            cursor: "pointer",
+            _hover: { bg: "neutral.50" },
+          })}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isPending || files.length === 0}
+          className={css({
+            px: "16px",
+            py: "10px",
+            borderRadius: "8px",
+            bg: "brand.500",
+            fontSize: "14px",
+            fontWeight: "600",
+            color: "white",
+            border: "none",
+            cursor: "pointer",
+            _hover: { bg: "brand.600" },
+            _disabled: { opacity: 0.5, cursor: "default" },
+          })}
+        >
+          {isPending ? "Scanning..." : "Scan recipe"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+      <circle cx="12" cy="13" r="4" />
+    </svg>
   );
 }
 

@@ -3,6 +3,7 @@
 import {
   createRecipe,
   createRecipeFromUrl,
+  createRecipeFromImage,
   updateRecipeRating,
   updateRecipeTags,
   updateRecipeCategories,
@@ -21,6 +22,13 @@ export async function setRecipeRatingAction(slug: string, rating: number) {
   await updateRecipeRating(slug, rating);
   revalidatePath(`/recipes/${slug}`);
   revalidatePath("/recipes");
+}
+
+export async function importRecipeFromImageAction(formData: FormData) {
+  await initMealieAuth();
+  const slug = await createRecipeFromImage(formData);
+  revalidatePath("/recipes");
+  redirect(`/recipes/${slug}`);
 }
 
 export async function importRecipeFromUrlAction(url: string) {
