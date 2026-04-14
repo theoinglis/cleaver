@@ -11,6 +11,7 @@ import {
   deleteItemsAction,
 } from "@/app/shopping/actions";
 import { useRouter } from "next/navigation";
+import { queueOfflineAction } from "@/lib/sync";
 
 export function ShoppingItem({
   listId,
@@ -44,12 +45,25 @@ export function ShoppingItem({
     )
       return;
     startTransition(async () => {
-      if (sourceIds && sourceIds.length > 1) {
-        await toggleMergedShoppingItems(listId, sourceIds, !initialChecked);
-      } else {
-        await toggleShoppingItem(listId, itemId, !initialChecked);
+      try {
+        if (sourceIds && sourceIds.length > 1) {
+          await toggleMergedShoppingItems(listId, sourceIds, !initialChecked);
+        } else {
+          await toggleShoppingItem(listId, itemId, !initialChecked);
+        }
+        router.refresh();
+      } catch {
+        // Offline — queue for background sync
+        const ids = sourceIds && sourceIds.length > 1 ? sourceIds : [itemId];
+        for (const id of ids) {
+          queueOfflineAction({
+            url: `/api/households/shopping/items/${id}`,
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ checked: !initialChecked }),
+          });
+        }
       }
-      router.refresh();
     });
   }
 
@@ -61,21 +75,41 @@ export function ShoppingItem({
       return;
     }
     startTransition(async () => {
-      await updateItemNoteAction(listId, itemId, trimmed);
-      setEditing(false);
-      router.refresh();
+      try {
+        await updateItemNoteAction(listId, itemId, trimmed);
+        setEditing(false);
+        router.refresh();
+      } catch {
+        setEditing(false);
+        queueOfflineAction({
+          url: `/api/households/shopping/items/${itemId}`,
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ note: trimmed, display: trimmed }),
+        });
+      }
     });
   }
 
   function handleDelete(e: React.MouseEvent) {
     e.stopPropagation();
     startTransition(async () => {
-      if (sourceIds && sourceIds.length > 1) {
-        await deleteItemsAction(listId, sourceIds);
-      } else {
-        await deleteItemAction(listId, itemId);
+      try {
+        if (sourceIds && sourceIds.length > 1) {
+          await deleteItemsAction(listId, sourceIds);
+        } else {
+          await deleteItemAction(listId, itemId);
+        }
+        router.refresh();
+      } catch {
+        const ids = sourceIds && sourceIds.length > 1 ? sourceIds : [itemId];
+        for (const id of ids) {
+          queueOfflineAction({
+            url: `/api/households/shopping/items/${id}`,
+            method: "DELETE",
+          });
+        }
       }
-      router.refresh();
     });
   }
 

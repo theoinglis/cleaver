@@ -25,6 +25,7 @@ export function SettingsTabs({
   tags,
   currentUserId,
   canManage,
+  defaultTab,
 }: {
   members: HouseholdMember[];
   invitations: InviteToken[];
@@ -34,8 +35,15 @@ export function SettingsTabs({
   tags: CategoryOrTag[];
   currentUserId: string;
   canManage: boolean;
+  defaultTab?: string;
 }) {
-  const [activeTab, setActiveTab] = useState<Tab>("General");
+  const initialTab: Tab =
+    defaultTab === "members"
+      ? "Members"
+      : defaultTab === "organise"
+        ? "Categories & Tags"
+        : "General";
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
 
   return (
     <div>

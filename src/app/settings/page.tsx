@@ -12,7 +12,12 @@ import {
 import { redirect } from "next/navigation";
 import { SettingsTabs } from "@/components/settings-tabs";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { tab } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -74,6 +79,7 @@ export default async function SettingsPage() {
         tags={tags}
         currentUserId={user.id}
         canManage={user.canManage || user.admin}
+        defaultTab={tab}
       />
     </main>
   );

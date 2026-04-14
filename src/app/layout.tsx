@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Nunito, Geist_Mono } from "next/font/google";
 import { Sidebar } from "@/components/sidebar";
+import { ServiceWorkerRegister } from "@/components/sw-register";
 import { getCurrentUser } from "@/lib/auth";
 import "./globals.css";
 
@@ -41,6 +42,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${nunito.variable} ${geistMono.variable}`}>
       <body>
+        <ServiceWorkerRegister />
         <Sidebar user={user}>{children}</Sidebar>
       </body>
     </html>

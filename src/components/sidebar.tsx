@@ -14,13 +14,9 @@ const NAV_ITEMS = [
   { href: "/shopping", label: "Shopping", icon: CartIcon },
 ];
 
-const BOTTOM_ITEMS = [
-  { href: "/settings", label: "Settings", icon: SettingsIcon },
-];
-
 const MOBILE_NAV_ITEMS = [
   ...NAV_ITEMS,
-  ...BOTTOM_ITEMS,
+  { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
 export function Sidebar({ children, user }: { children: React.ReactNode; user?: User | null }) {
@@ -187,14 +183,11 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
           })}
         </nav>
 
-        {/* Bottom section */}
+        {/* Collapse toggle */}
         <div
           className={css({
-            py: "8px",
             px: "12px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "2px",
+            pt: "4px",
           })}
         >
           <div
@@ -205,48 +198,34 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
               bg: "rgba(255,255,255,0.2)",
             })}
           />
-          {BOTTOM_ITEMS.map((item) => {
-            const isActive =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname === item.href || pathname.startsWith(item.href + "/");
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={css({
-                  position: "relative",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                  px: "12px",
-                  py: "10px",
-                  borderRadius: "10px",
-                  fontSize: "14px",
-                  fontWeight: isActive ? "700" : "600",
-                  color: isActive
-                    ? "white"
-                    : "rgba(58,40,32,0.6)",
-                  bg: isActive
-                    ? "rgba(255,255,255,0.22)"
-                    : "transparent",
-                  _hover: {
-                    bg: isActive
-                      ? "rgba(255,255,255,0.22)"
-                      : "rgba(255,255,255,0.12)",
-                    color: isActive ? "white" : "rgba(58,40,32,0.8)",
-                  },
-                  transition: "all 0.15s ease",
-                  justifyContent: collapsed ? "center" : "flex-start",
-                  whiteSpace: "nowrap",
-                })}
-                title={item.label}
-              >
-                <item.icon active={isActive} />
-                {!collapsed && item.label}
-              </Link>
-            );
-          })}
+          <button
+            onClick={() => setCollapsed(!collapsed)}
+            className={css({
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              w: "100%",
+              px: "12px",
+              py: "8px",
+              bg: "transparent",
+              border: "none",
+              borderRadius: "10px",
+              cursor: "pointer",
+              fontSize: "13px",
+              fontWeight: "600",
+              color: "rgba(58,40,32,0.5)",
+              _hover: {
+                color: "rgba(58,40,32,0.8)",
+                bg: "rgba(255,255,255,0.12)",
+              },
+              transition: "all 0.15s ease",
+              justifyContent: collapsed ? "center" : "flex-start",
+            })}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <CollapseIcon flipped={collapsed} />
+            {!collapsed && (collapsed ? "Expand" : "Collapse")}
+          </button>
         </div>
 
         {/* User menu */}
@@ -254,53 +233,13 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
           <div
             className={css({
               px: "12px",
-              pb: "4px",
+              pb: "12px",
+              pt: "4px",
             })}
           >
-            <div
-              className={css({
-                h: "1px",
-                mx: "4px",
-                mb: "8px",
-                bg: "rgba(255,255,255,0.2)",
-              })}
-            />
             <UserMenu user={user} collapsed={collapsed} />
           </div>
         )}
-
-        {/* Collapse toggle */}
-        <div
-          className={css({
-            px: "12px",
-            py: "16px",
-            display: "flex",
-            justifyContent: collapsed ? "center" : "flex-end",
-          })}
-        >
-          <button
-            onClick={() => setCollapsed(!collapsed)}
-            className={css({
-              bg: "rgba(255,255,255,0.12)",
-              border: "1px solid rgba(255,255,255,0.15)",
-              borderRadius: "8px",
-              cursor: "pointer",
-              p: "6px",
-              color: "rgba(58,40,32,0.5)",
-              _hover: {
-                color: "rgba(58,40,32,0.8)",
-                bg: "rgba(255,255,255,0.2)",
-              },
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              transition: "all 0.15s ease",
-            })}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            <CollapseIcon flipped={collapsed} />
-          </button>
-        </div>
       </aside>
 
       {/* Main content */}
