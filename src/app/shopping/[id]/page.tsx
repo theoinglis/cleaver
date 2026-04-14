@@ -510,6 +510,11 @@ export default async function ShoppingListPage({
                 itemId={item.id}
                 sourceIds={item.sourceIds}
                 display={item.mergedDisplay}
+                foodName={item.foodName}
+                quantityDisplay={item.quantityDisplay}
+                quantity={item.mergedQuantity}
+                unitName={item.unitName}
+                rawTexts={item.rawTexts}
                 checked={item.checked}
                 recipes={item.recipes}
               />
@@ -681,6 +686,18 @@ function collectRecipes(
   return recipes;
 }
 
+function buildRawTexts(
+  items: ShoppingListItem[],
+  recipeLookup: Map<string, { name: string; slug: string }>
+): { text: string; recipeName?: string }[] {
+  return items.map((item) => {
+    const text = item.display || item.note;
+    const ref = item.recipeReferences?.[0];
+    const recipeName = ref ? recipeLookup.get(ref.recipeId)?.name : undefined;
+    return { text, recipeName };
+  });
+}
+
 function mergeItems(
   items: ShoppingListItem[],
   recipeLookup: Map<string, { name: string; slug: string }>
@@ -689,6 +706,7 @@ function mergeItems(
   const foodGroups = new Map<string, ShoppingListItem[]>();
 
   for (const item of items) {
+    // Group by food ID for merging (only when food is linked in Mealie DB)
     if (item.food?.id) {
       const unitKey = item.unit?.id || "_no_unit_";
       const key = `${item.food.id}::${unitKey}`;
@@ -696,15 +714,32 @@ function mergeItems(
       group.push(item);
       foodGroups.set(key, group);
     } else {
-      // No food link — can't merge, pass through as-is
+      // No linked food in Mealie — but parser may have enriched with a name
+      const rawText = item.display || item.note;
+      const foodName = item.food?.name || rawText;
+      const unitStr = item.unit
+        ? item.unit.abbreviation || item.unit.name
+        : "";
+      const qty = item.quantity || 0;
+      const quantityDisplay = qty
+        ? unitStr
+          ? `${qty} ${unitStr}`
+          : `${qty}`
+        : unitStr || "";
+      const display = quantityDisplay
+        ? `${foodName} — ${quantityDisplay}`
+        : foodName;
       const category =
-        matchCategory(item.display || item.note) ||
-        matchCategory(item.note);
+        matchCategory(foodName) || matchCategory(rawText);
       result.push({
         ...item,
         sourceIds: [item.id],
-        mergedQuantity: item.quantity,
-        mergedDisplay: item.display || item.note,
+        mergedQuantity: qty,
+        mergedDisplay: display,
+        foodName,
+        quantityDisplay,
+        unitName: unitStr,
+        rawTexts: buildRawTexts([item], recipeLookup),
         parsedCategory: category || undefined,
         recipes: collectRecipes([item], recipeLookup),
       });
@@ -712,43 +747,35 @@ function mergeItems(
   }
 
   for (const group of foodGroups.values()) {
-    if (group.length === 1) {
-      const item = group[0];
-      const category =
-        item.label?.name || matchCategory(item.food?.name || item.note);
-      result.push({
-        ...item,
-        sourceIds: [item.id],
-        mergedQuantity: item.quantity,
-        mergedDisplay: item.display || item.note,
-        parsedCategory: category || undefined,
-        recipes: collectRecipes([item], recipeLookup),
-      });
-    } else {
-      // Merge: sum quantities, combine into one entry
-      const first = group[0];
-      const totalQty = group.reduce((sum, i) => sum + (i.quantity || 0), 0);
-      const unitStr = first.unit
-        ? first.unit.abbreviation || first.unit.name
-        : "";
-      const foodName = first.food?.name || first.note;
-      const display = totalQty
-        ? unitStr
-          ? `${totalQty} ${unitStr} ${foodName}`
-          : `${totalQty} ${foodName}`
-        : foodName;
-      const category =
-        first.label?.name || matchCategory(foodName);
+    const first = group[0];
+    const totalQty = group.reduce((sum, i) => sum + (i.quantity || 0), 0);
+    const unitStr = first.unit
+      ? first.unit.abbreviation || first.unit.name
+      : "";
+    const foodName = first.food?.name || first.note;
+    const quantityDisplay = totalQty
+      ? unitStr
+        ? `${totalQty} ${unitStr}`
+        : `${totalQty}`
+      : "";
+    const display = quantityDisplay
+      ? `${foodName} — ${quantityDisplay}`
+      : foodName;
+    const category =
+      first.label?.name || matchCategory(foodName);
 
-      result.push({
-        ...first,
-        sourceIds: group.map((i) => i.id),
-        mergedQuantity: totalQty,
-        mergedDisplay: display,
-        parsedCategory: category || undefined,
-        recipes: collectRecipes(group, recipeLookup),
-      });
-    }
+    result.push({
+      ...first,
+      sourceIds: group.map((i) => i.id),
+      mergedQuantity: totalQty,
+      mergedDisplay: display,
+      foodName,
+      quantityDisplay,
+      unitName: unitStr,
+      rawTexts: buildRawTexts(group, recipeLookup),
+      parsedCategory: category || undefined,
+      recipes: collectRecipes(group, recipeLookup),
+    });
   }
 
   return result;

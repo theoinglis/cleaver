@@ -108,6 +108,10 @@ export interface MergedShoppingListItem extends ShoppingListItem {
   sourceIds: string[];
   mergedQuantity: number;
   mergedDisplay: string;
+  foodName: string;
+  quantityDisplay: string;
+  unitName: string;
+  rawTexts: { text: string; recipeName?: string }[];
   parsedCategory?: string;
   recipes: { recipeId: string; name: string; slug: string }[];
 }

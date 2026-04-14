@@ -256,6 +256,18 @@ export async function updateShoppingListItemNote(
   if (!res.ok) throw new Error(`Failed to update shopping list item: ${res.status}`);
 }
 
+export async function updateShoppingListItemQuantity(
+  itemId: string,
+  quantity: number
+): Promise<void> {
+  const getRes = await mealieGet(`/api/households/shopping/items/${itemId}`);
+  if (!getRes.ok) throw new Error(`Failed to fetch shopping item ${itemId}: ${getRes.status}`);
+  const item = await getRes.json();
+
+  const res = await mealiePut(`/api/households/shopping/items/${itemId}`, { ...item, quantity });
+  if (!res.ok) throw new Error(`Failed to update shopping list item quantity: ${res.status}`);
+}
+
 export async function deleteShoppingListItem(itemId: string): Promise<void> {
   const res = await mealieDelete(`/api/households/shopping/items/${itemId}`);
   if (!res.ok) throw new Error(`Failed to delete shopping list item: ${res.status}`);

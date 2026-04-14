@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useRef } from "react";
 import Link from "next/link";
 import { css } from "styled-system/css";
 import {
   toggleShoppingItem,
   toggleMergedShoppingItems,
   updateItemNoteAction,
+  updateItemQuantityAction,
   deleteItemAction,
   deleteItemsAction,
 } from "@/app/shopping/actions";
@@ -18,6 +19,11 @@ export function ShoppingItem({
   itemId,
   sourceIds,
   display,
+  foodName,
+  quantityDisplay,
+  quantity,
+  unitName,
+  rawTexts,
   checked: initialChecked,
   recipes,
 }: {
@@ -25,6 +31,11 @@ export function ShoppingItem({
   itemId: string;
   sourceIds?: string[];
   display: string;
+  foodName?: string;
+  quantityDisplay?: string;
+  quantity?: number;
+  unitName?: string;
+  rawTexts?: { text: string; recipeName?: string }[];
   checked: boolean;
   recipes?: { recipeId: string; name: string; slug: string }[];
 }) {
@@ -32,15 +43,22 @@ export function ShoppingItem({
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(display);
+  const [editingQty, setEditingQty] = useState(false);
+  const [qtyValue, setQtyValue] = useState(String(quantity || 0));
+  const qtyInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
   const hasRecipes = recipes && recipes.length > 0;
+  const hasRawTexts = rawTexts && rawTexts.length > 0;
+  const showExpand = hasRecipes || hasRawTexts;
+  const recipeCount = recipes?.length || 0;
+  const displayName = foodName || display;
+  const hasQuantity = typeof quantity === "number" && quantity > 0;
 
   function handleToggle(e: React.MouseEvent) {
-    // Don't toggle when clicking recipe links, expand button, edit, or delete
     if (
       (e.target as HTMLElement).closest(
-        "a, [data-expand], [data-edit], [data-delete], input"
+        "a, [data-expand], [data-edit], [data-delete], [data-qty], input, button"
       )
     )
       return;
@@ -53,7 +71,6 @@ export function ShoppingItem({
         }
         router.refresh();
       } catch {
-        // Offline — queue for background sync
         const ids = sourceIds && sourceIds.length > 1 ? sourceIds : [itemId];
         for (const id of ids) {
           queueOfflineAction({
@@ -91,6 +108,43 @@ export function ShoppingItem({
     });
   }
 
+  function handleQuantityChange(delta: number) {
+    const newQty = Math.max(0, (quantity || 0) + delta);
+    startTransition(async () => {
+      try {
+        await updateItemQuantityAction(listId, itemId, newQty);
+        router.refresh();
+      } catch {
+        queueOfflineAction({
+          url: `/api/households/shopping/items/${itemId}`,
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ quantity: newQty }),
+        });
+      }
+    });
+  }
+
+  function handleQtySave() {
+    const parsed = parseFloat(qtyValue);
+    const newQty = isNaN(parsed) ? 0 : Math.max(0, parsed);
+    setEditingQty(false);
+    if (newQty === quantity) return;
+    startTransition(async () => {
+      try {
+        await updateItemQuantityAction(listId, itemId, newQty);
+        router.refresh();
+      } catch {
+        queueOfflineAction({
+          url: `/api/households/shopping/items/${itemId}`,
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ quantity: newQty }),
+        });
+      }
+    });
+  }
+
   function handleDelete(e: React.MouseEvent) {
     e.stopPropagation();
     startTransition(async () => {
@@ -113,6 +167,25 @@ export function ShoppingItem({
     });
   }
 
+  const qtyBtnStyle = css({
+    w: "22px",
+    h: "22px",
+    borderRadius: "4px",
+    border: "1px solid transparent",
+    bg: "transparent",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    color: "neutral.300",
+    fontSize: "13px",
+    fontWeight: "700",
+    lineHeight: 1,
+    _hover: { color: "neutral.600", bg: "neutral.100", borderColor: "neutral.200" },
+    _disabled: { opacity: 0.3, cursor: "default" },
+    transition: "all 0.1s",
+  });
+
   return (
     <div
       className={css({
@@ -126,7 +199,7 @@ export function ShoppingItem({
         onClick={handleToggle}
         className={css({
           display: "flex",
-          alignItems: "flex-start",
+          alignItems: "center",
           gap: "12px",
           w: "100%",
           textAlign: "left",
@@ -150,7 +223,6 @@ export function ShoppingItem({
             alignItems: "center",
             justifyContent: "center",
             flexShrink: 0,
-            mt: "1px",
             transition: "all 0.15s ease",
           })}
         >
@@ -170,7 +242,7 @@ export function ShoppingItem({
           )}
         </div>
 
-        {/* Text + recipe indicator */}
+        {/* Food name + quantity */}
         <div className={css({ flex: 1, minW: 0 })}>
           {editing ? (
             <input
@@ -199,59 +271,141 @@ export function ShoppingItem({
               })}
             />
           ) : (
-            <>
+            <div className={css({ display: "flex", alignItems: "baseline", gap: "8px", flexWrap: "wrap" })}>
               <span
                 className={css({
                   fontSize: "15px",
                   lineHeight: "1.4",
-                  color: initialChecked ? "neutral.400" : "neutral.700",
+                  fontWeight: "500",
+                  color: initialChecked ? "neutral.400" : "neutral.800",
                   textDecoration: initialChecked ? "line-through" : "none",
                 })}
               >
-                {display}
+                {displayName}
               </span>
-
-              {/* Inline recipe tags (collapsed view) */}
-              {hasRecipes && !expanded && !initialChecked && (
-                <span
+              {/* Quantity display / editor */}
+              {hasQuantity && !initialChecked && (
+                <div
+                  data-qty
                   className={css({
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: "4px",
-                    ml: "8px",
-                    verticalAlign: "middle",
+                    gap: "0px",
                   })}
                 >
-                  {recipes.length === 1 ? (
-                    <span
+                  {editingQty ? (
+                    <input
+                      ref={qtyInputRef}
+                      type="text"
+                      inputMode="decimal"
+                      value={qtyValue}
+                      onChange={(e) => setQtyValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleQtySave();
+                        if (e.key === "Escape") {
+                          setEditingQty(false);
+                          setQtyValue(String(quantity || 0));
+                        }
+                      }}
+                      onBlur={handleQtySave}
+                      autoFocus
                       className={css({
-                        fontSize: "11px",
-                        color: "neutral.400",
-                        fontWeight: "500",
+                        w: "48px",
+                        textAlign: "center",
+                        fontSize: "14px",
+                        px: "4px",
+                        py: "1px",
+                        border: "1px solid",
+                        borderColor: "brand.400",
+                        borderRadius: "6px",
+                        outline: "none",
+                        color: "neutral.600",
                       })}
-                    >
-                      {recipes[0].name}
-                    </span>
+                    />
                   ) : (
                     <span
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setQtyValue(String(quantity || 0));
+                        setEditingQty(true);
+                      }}
                       className={css({
-                        fontSize: "11px",
+                        fontSize: "14px",
                         color: "neutral.400",
                         fontWeight: "500",
+                        cursor: "pointer",
+                        px: "4px",
+                        py: "1px",
+                        borderRadius: "4px",
+                        _hover: { bg: "neutral.100", color: "neutral.600" },
+                        transition: "all 0.1s",
+                        minW: "20px",
+                        textAlign: "center",
                       })}
                     >
-                      {recipes.length} recipes
+                      {quantityDisplay || quantity}
                     </span>
                   )}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleQuantityChange(-1);
+                    }}
+                    disabled={isPending || (quantity || 0) <= 0}
+                    className={qtyBtnStyle}
+                  >
+                    −
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleQuantityChange(1);
+                    }}
+                    disabled={isPending}
+                    className={qtyBtnStyle}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
+              {/* Show quantity as plain text for checked items */}
+              {hasQuantity && initialChecked && quantityDisplay && (
+                <span
+                  className={css({
+                    fontSize: "14px",
+                    color: "neutral.300",
+                    textDecoration: "line-through",
+                  })}
+                >
+                  {quantityDisplay}
                 </span>
               )}
-            </>
+            </div>
           )}
         </div>
 
+        {/* Merge count pill */}
+        {recipeCount > 1 && !initialChecked && (
+          <span
+            className={css({
+              fontSize: "11px",
+              fontWeight: "600",
+              color: "white",
+              bg: "brand.400",
+              borderRadius: "999px",
+              px: "7px",
+              py: "1px",
+              flexShrink: 0,
+              lineHeight: "1.4",
+            })}
+          >
+            {recipeCount}
+          </span>
+        )}
+
         {/* Action buttons */}
         {!initialChecked && !editing && (
-          <div className={css({ display: "flex", alignItems: "center", gap: "2px", flexShrink: 0, mt: "-2px" })}>
+          <div className={css({ display: "flex", alignItems: "center", gap: "2px", flexShrink: 0 })}>
             {/* Edit button */}
             <div
               data-edit
@@ -288,45 +442,43 @@ export function ShoppingItem({
               </svg>
             </div>
 
-            {/* Expand chevron */}
-            {hasRecipes && (
-              <div
-                data-expand
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded(!expanded);
+            {/* Expand chevron — always shown */}
+            <div
+              data-expand
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpanded(!expanded);
+              }}
+              className={css({
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                w: "28px",
+                h: "28px",
+                borderRadius: "6px",
+                cursor: "pointer",
+                color: "neutral.400",
+                _hover: { bg: "neutral.100", color: "neutral.600" },
+                transition: "all 0.15s ease",
+              })}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{
+                  transform: expanded ? "rotate(180deg)" : undefined,
+                  transition: "transform 0.15s ease",
                 }}
-                className={css({
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  w: "28px",
-                  h: "28px",
-                  borderRadius: "6px",
-                  cursor: "pointer",
-                  color: "neutral.400",
-                  _hover: { bg: "neutral.100", color: "neutral.600" },
-                  transition: "all 0.15s ease",
-                })}
               >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{
-                    transform: expanded ? "rotate(180deg)" : undefined,
-                    transition: "transform 0.15s ease",
-                  }}
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </div>
-            )}
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </div>
 
             {/* Delete button */}
             <div
@@ -398,49 +550,85 @@ export function ShoppingItem({
         )}
       </div>
 
-      {/* Expanded recipe list */}
-      {expanded && hasRecipes && (
+      {/* Expanded detail: raw ingredient text per recipe */}
+      {expanded && (
         <div
           className={css({
             pl: "38px",
             pb: "12px",
             display: "flex",
             flexDirection: "column",
-            gap: "4px",
+            gap: "6px",
           })}
         >
-          {recipes.map((r) => (
-            <Link
-              key={r.recipeId}
-              href={`/recipes/${r.slug}`}
-              className={css({
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                fontSize: "13px",
-                color: "brand.600",
-                fontWeight: "500",
-                py: "2px",
-                _hover: { color: "brand.700", textDecoration: "underline" },
-                transition: "color 0.1s",
-              })}
-            >
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+          {/* Raw ingredient texts */}
+          {hasRawTexts &&
+            rawTexts.map((rt, i) => (
+              <div
+                key={i}
+                className={css({
+                  display: "flex",
+                  alignItems: "baseline",
+                  gap: "8px",
+                  fontSize: "13px",
+                })}
               >
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-              </svg>
-              {r.name}
-            </Link>
-          ))}
+                <span
+                  className={css({
+                    color: "neutral.500",
+                    fontStyle: "italic",
+                  })}
+                >
+                  {rt.text}
+                </span>
+                {rt.recipeName && (
+                  <span
+                    className={css({
+                      color: "neutral.300",
+                      fontSize: "11px",
+                      flexShrink: 0,
+                    })}
+                  >
+                    — {rt.recipeName}
+                  </span>
+                )}
+              </div>
+            ))}
+
+          {/* Recipe links */}
+          {hasRecipes &&
+            recipes.map((r) => (
+              <Link
+                key={r.recipeId}
+                href={`/recipes/${r.slug}`}
+                className={css({
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  fontSize: "13px",
+                  color: "brand.600",
+                  fontWeight: "500",
+                  py: "2px",
+                  _hover: { color: "brand.700", textDecoration: "underline" },
+                  transition: "color 0.1s",
+                })}
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                </svg>
+                {r.name}
+              </Link>
+            ))}
         </div>
       )}
     </div>

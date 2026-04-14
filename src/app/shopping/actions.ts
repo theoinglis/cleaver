@@ -3,6 +3,7 @@
 import {
   updateShoppingListItem,
   updateShoppingListItemNote,
+  updateShoppingListItemQuantity,
   deleteShoppingListItem,
   addShoppingListItem,
   createShoppingList,
@@ -62,6 +63,16 @@ export async function updateItemNoteAction(
 ) {
   await initMealieAuth();
   await updateShoppingListItemNote(itemId, note);
+  revalidatePath(`/shopping/${listId}`);
+}
+
+export async function updateItemQuantityAction(
+  listId: string,
+  itemId: string,
+  quantity: number
+) {
+  await initMealieAuth();
+  await updateShoppingListItemQuantity(itemId, quantity);
   revalidatePath(`/shopping/${listId}`);
 }
 
