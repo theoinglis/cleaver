@@ -77,8 +77,11 @@ export function RecipeCard({
             )}
           </div>
         </ViewTransition>
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
         {!hasImage && (
-          <ImageSearchButton slug={recipe.slug} recipeName={recipe.name} />
+          <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+            <ImageSearchButton slug={recipe.slug} recipeName={recipe.name} />
+          </div>
         )}
         <div
           className={css({
@@ -125,42 +128,61 @@ export function RecipeCard({
           px: "16px",
           py: "10px",
           display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          flexWrap: "wrap",
+          flexDirection: "column",
+          gap: "10px",
         })}
       >
-        <StarRating rating={recipe.rating} size={14} />
-        {time && (
-          <span
+        <div
+          className={css({
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          })}
+        >
+          <StarRating rating={recipe.rating} size={14} />
+          {time && (
+            <span
+              className={css({
+                fontSize: "13px",
+                color: "neutral.500",
+                display: "flex",
+                alignItems: "center",
+                gap: "4px",
+              })}
+            >
+              <ClockIcon />
+              {time}
+            </span>
+          )}
+        </div>
+        {recipe.recipeCategory?.length > 0 && (
+          <div
             className={css({
-              fontSize: "13px",
-              color: "neutral.500",
               display: "flex",
-              alignItems: "center",
-              gap: "4px",
+              gap: "6px",
+              overflow: "hidden",
             })}
           >
-            <ClockIcon />
-            {time}
-          </span>
+            {recipe.recipeCategory.map((cat) => (
+              <span
+                key={cat.id}
+                className={css({
+                  fontSize: "12px",
+                  color: "brand.700",
+                  bg: "brand.50",
+                  px: "8px",
+                  py: "2px",
+                  borderRadius: "999px",
+                  fontWeight: "500",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                })}
+              >
+                {cat.name}
+              </span>
+            ))}
+          </div>
         )}
-        {recipe.recipeCategory?.slice(0, 2).map((cat) => (
-          <span
-            key={cat.id}
-            className={css({
-              fontSize: "12px",
-              color: "brand.700",
-              bg: "brand.50",
-              px: "8px",
-              py: "2px",
-              borderRadius: "999px",
-              fontWeight: "500",
-            })}
-          >
-            {cat.name}
-          </span>
-        ))}
       </div>
     </Link>
   );
