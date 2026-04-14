@@ -180,7 +180,6 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "cream",
     "yoghurt",
     "yogurt",
-    "egg",
     "paneer",
     "creme fraiche",
     "sour cream",
@@ -191,7 +190,9 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "ricotta",
     "mascarpone",
     "ghee",
+    "halloumi",
   ],
+  Eggs: ["egg", "eggs"],
   Bakery: [
     "bread",
     "roll",
@@ -283,6 +284,9 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "sunflower seed",
     "flaxseed",
     "chia seed",
+    "ready-made pie",
+    "ready-made pies",
+    "pie",
   ],
   Frozen: [
     "frozen",
@@ -293,8 +297,6 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "chips or potatoes",
     "oven chips",
     "chips",
-    "ready-made pie",
-    "ready-made pies",
   ],
   Drinks: [
     "juice",
@@ -331,7 +333,12 @@ const LABEL_ALIASES: Record<string, string> = {
   "canned goods": "Pantry",
   "baking": "Pantry",
   "milk & cheese": "Dairy",
-  "eggs & dairy": "Dairy",
+  "cheese": "Dairy",
+  "butter": "Dairy",
+  "cream": "Dairy",
+  "yogurt": "Dairy",
+  "eggs & dairy": "Eggs",
+  "eggs": "Eggs",
   "poultry": "Meat",
   "red meat": "Meat",
   "seafood": "Fish",
@@ -465,13 +472,10 @@ export default async function ShoppingListPage({
       <AddShoppingItem listId={id} />
 
       {/* Unchecked items grouped by category */}
-      {grouped.map(({ label, color, items }) => (
+      {grouped.map(({ label, items }) => (
         <div key={label} className={css({ mb: "24px" })}>
           <h2
             className={css({
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
               fontSize: "13px",
               fontWeight: "600",
               textTransform: "uppercase",
@@ -481,17 +485,6 @@ export default async function ShoppingListPage({
               mt: "8px",
             })}
           >
-            {color && (
-              <span
-                style={{ backgroundColor: color }}
-                className={css({
-                  w: "8px",
-                  h: "8px",
-                  borderRadius: "50%",
-                  flexShrink: 0,
-                })}
-              />
-            )}
             {label}
           </h2>
           <div
@@ -716,7 +709,7 @@ function mergeItems(
     } else {
       // No linked food in Mealie — but parser may have enriched with a name
       const rawText = item.display || item.note;
-      const foodName = item.food?.name || rawText;
+      const foodName = (item.food?.name || rawText).toLowerCase();
       const unitStr = item.unit
         ? item.unit.abbreviation || item.unit.name
         : "";
@@ -730,7 +723,7 @@ function mergeItems(
         ? `${foodName} — ${quantityDisplay}`
         : foodName;
       const category =
-        matchCategory(foodName) || matchCategory(rawText);
+        matchCategory(foodName) || matchCategory(rawText) || item.label?.name;
       result.push({
         ...item,
         sourceIds: [item.id],
@@ -752,7 +745,7 @@ function mergeItems(
     const unitStr = first.unit
       ? first.unit.abbreviation || first.unit.name
       : "";
-    const foodName = first.food?.name || first.note;
+    const foodName = (first.food?.name || first.note).toLowerCase();
     const quantityDisplay = totalQty
       ? unitStr
         ? `${totalQty} ${unitStr}`
@@ -761,8 +754,9 @@ function mergeItems(
     const display = quantityDisplay
       ? `${foodName} — ${quantityDisplay}`
       : foodName;
+    // Prefer keyword match (more specific) over Mealie label (e.g. "Dairy & Eggs")
     const category =
-      first.label?.name || matchCategory(foodName);
+      matchCategory(foodName) || first.label?.name;
 
     result.push({
       ...first,
@@ -783,21 +777,15 @@ function mergeItems(
 
 function groupByCategory(
   items: MergedShoppingListItem[]
-): { label: string; color: string | null; items: MergedShoppingListItem[] }[] {
-  const groups = new Map<
-    string,
-    { color: string | null; items: MergedShoppingListItem[] }
-  >();
+): { label: string; items: MergedShoppingListItem[] }[] {
+  const groups = new Map<string, MergedShoppingListItem[]>();
 
   for (const item of items) {
-    // Priority: Mealie label > parsed category > keyword match > Other
-    const rawLabel = item.label?.name || item.parsedCategory || "Other";
+    // Priority: parsed category (keyword match) > Mealie label > Other
+    const rawLabel = item.parsedCategory || item.label?.name || "Other";
     const label = LABEL_ALIASES[rawLabel.toLowerCase()] || rawLabel;
-    const existing = groups.get(label) || {
-      color: item.label?.color || null,
-      items: [],
-    };
-    existing.items.push(item);
+    const existing = groups.get(label) || [];
+    existing.push(item);
     groups.set(label, existing);
   }
 
@@ -809,5 +797,5 @@ function groupByCategory(
     return a.localeCompare(b);
   });
 
-  return entries.map(([label, { color, items }]) => ({ label, color, items }));
+  return entries.map(([label, items]) => ({ label, items }));
 }
