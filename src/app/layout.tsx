@@ -15,8 +15,20 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Mealie",
+  title: "Cleaver",
   description: "Your recipe collection",
+  manifest: "/manifest.json",
+  themeColor: "#c4a08a",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Cleaver",
+  },
+  viewport: {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+  },
 };
 
 export default async function RootLayout({

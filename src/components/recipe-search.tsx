@@ -78,15 +78,27 @@ function sortRecipes(recipes: RecipeSummary[], sort: SortOption): RecipeSummary[
   }
 }
 
-export function RecipeSearch({ recipes }: { recipes: RecipeSummary[] }) {
+export function RecipeSearch({
+  recipes,
+  favouriteIds = [],
+}: {
+  recipes: RecipeSummary[];
+  favouriteIds?: string[];
+}) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortOption>("dateAdded-desc");
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(
     new Set()
   );
   const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
+  const [showFavourites, setShowFavourites] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [showAllTags, setShowAllTags] = useState(false);
+
+  const favouriteSet = useMemo(
+    () => new Set(favouriteIds),
+    [favouriteIds]
+  );
 
   // Extract unique categories and tags with counts, sorted by frequency
   const { categories, tags } = useMemo(() => {
@@ -130,10 +142,17 @@ export function RecipeSearch({ recipes }: { recipes: RecipeSummary[] }) {
   };
 
   const hasFilters =
-    query.trim() || selectedCategories.size > 0 || selectedTags.size > 0;
+    query.trim() ||
+    selectedCategories.size > 0 ||
+    selectedTags.size > 0 ||
+    showFavourites;
 
   const filtered = useMemo(() => {
     let result = recipes;
+
+    if (showFavourites) {
+      result = result.filter((r) => favouriteSet.has(r.id));
+    }
 
     if (query.trim()) {
       const q = query.toLowerCase();
@@ -157,12 +176,13 @@ export function RecipeSearch({ recipes }: { recipes: RecipeSummary[] }) {
     }
 
     return sortRecipes(result, sort);
-  }, [recipes, query, selectedCategories, selectedTags, sort]);
+  }, [recipes, query, selectedCategories, selectedTags, showFavourites, favouriteSet, sort]);
 
   const clearAll = () => {
     setQuery("");
     setSelectedCategories(new Set());
     setSelectedTags(new Set());
+    setShowFavourites(false);
   };
 
   const VISIBLE_LIMIT = 8;
@@ -272,6 +292,52 @@ export function RecipeSearch({ recipes }: { recipes: RecipeSummary[] }) {
           ))}
         </select>
       </div>
+
+      {/* Favourites filter */}
+      {favouriteIds.length > 0 && (
+        <div className={css({ mb: "12px" })}>
+          <div
+            className={css({
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "6px",
+            })}
+          >
+            <button
+              onClick={() => setShowFavourites(!showFavourites)}
+              className={`${pillBase} ${
+                showFavourites ? pillActive : pillInactive
+              }`}
+            >
+              <span className={css({ mr: "4px" })}>
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill={showFavourites ? "white" : "#ef4444"}
+                  stroke={showFavourites ? "white" : "#ef4444"}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ display: "inline", verticalAlign: "middle", marginTop: "-2px" }}
+                >
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+              </span>
+              Favourites
+              <span
+                className={css({
+                  ml: "4px",
+                  opacity: 0.6,
+                  fontSize: "12px",
+                })}
+              >
+                {favouriteIds.length}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Category filters */}
       {categories.length > 0 && (
@@ -469,7 +535,11 @@ export function RecipeSearch({ recipes }: { recipes: RecipeSummary[] }) {
         })}
       >
         {filtered.map((recipe) => (
-          <RecipeCard key={recipe.id} recipe={recipe} />
+          <RecipeCard
+            key={recipe.id}
+            recipe={recipe}
+            isFavourite={favouriteSet.has(recipe.id)}
+          />
         ))}
       </div>
 

@@ -5,6 +5,7 @@ import { getShoppingList, parseIngredients } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { ShoppingItem } from "@/components/shopping-item";
 import { AddShoppingItem } from "@/components/add-shopping-item";
+import { ClearCheckedButton } from "@/components/clear-checked-button";
 import {
   ShoppingListItem,
   MergedShoppingListItem,
@@ -411,15 +412,55 @@ export default async function ShoppingListPage({
       >
         {list.name}
       </h1>
-      <p
-        className={css({
-          fontSize: "15px",
-          color: "neutral.500",
-          mb: "28px",
-        })}
-      >
-        {unchecked.length} remaining &middot; {checked.length} done
-      </p>
+      {/* Progress bar */}
+      {(unchecked.length + checked.length) > 0 && (
+        <div className={css({ mb: "24px" })}>
+          <div
+            className={css({
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              mb: "8px",
+            })}
+          >
+            <p className={css({ fontSize: "15px", color: "neutral.500" })}>
+              {checked.length} of {unchecked.length + checked.length} done
+            </p>
+            <p
+              className={css({
+                fontSize: "14px",
+                fontWeight: "600",
+                color: unchecked.length === 0 ? "#16a34a" : "neutral.400",
+              })}
+            >
+              {Math.round(
+                (checked.length / (unchecked.length + checked.length)) * 100
+              )}
+              %
+            </p>
+          </div>
+          <div
+            className={css({
+              h: "6px",
+              bg: "neutral.100",
+              borderRadius: "3px",
+              overflow: "hidden",
+            })}
+          >
+            <div
+              style={{
+                width: `${(checked.length / (unchecked.length + checked.length)) * 100}%`,
+              }}
+              className={css({
+                h: "100%",
+                bg: unchecked.length === 0 ? "#16a34a" : "#b8927c",
+                borderRadius: "3px",
+                transition: "width 0.3s ease",
+              })}
+            />
+          </div>
+        </div>
+      )}
 
       <AddShoppingItem listId={id} />
 
@@ -493,18 +534,30 @@ export default async function ShoppingListPage({
       {/* Checked items */}
       {checked.length > 0 && (
         <div className={css({ mt: "16px" })}>
-          <h2
+          <div
             className={css({
-              fontSize: "13px",
-              fontWeight: "600",
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              color: "neutral.300",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
               mb: "8px",
             })}
           >
-            Completed ({checked.length})
-          </h2>
+            <h2
+              className={css({
+                fontSize: "13px",
+                fontWeight: "600",
+                textTransform: "uppercase",
+                letterSpacing: "0.05em",
+                color: "neutral.300",
+              })}
+            >
+              Completed ({checked.length})
+            </h2>
+            <ClearCheckedButton
+              listId={id}
+              itemIds={checked.map((item) => item.id)}
+            />
+          </div>
           <div
             className={css({
               bg: "white",

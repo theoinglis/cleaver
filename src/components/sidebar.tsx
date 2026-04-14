@@ -15,7 +15,12 @@ const NAV_ITEMS = [
 ];
 
 const BOTTOM_ITEMS = [
-  { href: "/organizers", label: "Organise", icon: TagIcon },
+  { href: "/settings", label: "Settings", icon: SettingsIcon },
+];
+
+const MOBILE_NAV_ITEMS = [
+  ...NAV_ITEMS,
+  ...BOTTOM_ITEMS,
 ];
 
 export function Sidebar({ children, user }: { children: React.ReactNode; user?: User | null }) {
@@ -34,6 +39,7 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
         minH: "100vh",
       })}
     >
+      {/* Desktop sidebar */}
       <aside
         style={{ width: collapsed ? 72 : 230 }}
         className={css({
@@ -42,10 +48,11 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
           h: "100vh",
           zIndex: 50,
           bg: "linear-gradient(180deg, #c4a08a 0%, #b8927c 100%)",
-          display: "flex",
+          display: "none",
           flexDirection: "column",
           transition: "width 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
           overflow: "hidden",
+          md: { display: "flex" },
         })}
       >
         {/* Logo */}
@@ -60,7 +67,7 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
           })}
         >
           <Link
-            href="/recipes"
+            href="/"
             className={css({
               display: "flex",
               alignItems: "center",
@@ -94,7 +101,7 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
                   textShadow: "0 1px 2px rgba(0,0,0,0.1)",
                 })}
               >
-                Mealie
+                Cleaver
               </span>
             )}
           </Link>
@@ -122,7 +129,9 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
         >
           {NAV_ITEMS.map((item) => {
             const isActive =
-              pathname === item.href || pathname.startsWith(item.href + "/");
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <Link
                 key={item.href}
@@ -198,7 +207,9 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
           />
           {BOTTOM_ITEMS.map((item) => {
             const isActive =
-              pathname === item.href || pathname.startsWith(item.href + "/");
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <Link
                 key={item.href}
@@ -293,9 +304,81 @@ export function Sidebar({ children, user }: { children: React.ReactNode; user?: 
       </aside>
 
       {/* Main content */}
-      <div className={css({ flex: 1, minW: 0 })}>
+      <div
+        className={css({
+          flex: 1,
+          minW: 0,
+          pb: "72px",
+          md: { pb: "0" },
+        })}
+      >
         {children}
       </div>
+
+      {/* Mobile bottom tab bar */}
+      <nav
+        className={css({
+          position: "fixed",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          zIndex: 50,
+          bg: "linear-gradient(180deg, #c4a08a 0%, #b8927c 100%)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-around",
+          h: "64px",
+          pb: "env(safe-area-inset-bottom)",
+          md: { display: "none" },
+        })}
+      >
+        {MOBILE_NAV_ITEMS.map((item) => {
+          const isActive =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname === item.href || pathname.startsWith(item.href + "/");
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={css({
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "2px",
+                py: "6px",
+                px: "8px",
+                color: isActive ? "white" : "rgba(58,40,32,0.4)",
+                transition: "color 0.15s ease",
+              })}
+            >
+              <div
+                className={css({
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  w: "40px",
+                  h: "28px",
+                  borderRadius: "14px",
+                  bg: isActive ? "rgba(255,255,255,0.22)" : "transparent",
+                  transition: "background 0.15s ease",
+                })}
+              >
+                <item.icon active={isActive} />
+              </div>
+              <span
+                className={css({
+                  fontSize: "10px",
+                  fontWeight: isActive ? "700" : "500",
+                  letterSpacing: "0.01em",
+                })}
+              >
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }
@@ -336,6 +419,24 @@ function LogoIcon() {
       <path d="M6 1h8a4 4 0 0 1 4 4v8L6 18V1z" />
       <circle cx="10" cy="5" r="1" fill="white" stroke="none" />
       <path d="M6 20l5-2v5H6v-3z" />
+    </svg>
+  );
+}
+
+function HomeIcon({ active }: { active?: boolean }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={active ? "2.2" : "1.8"}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <polyline points="9 22 9 12 15 12 15 22" />
     </svg>
   );
 }
@@ -411,6 +512,44 @@ function CartIcon({ active }: { active?: boolean }) {
       <circle cx="9" cy="21" r="1" />
       <circle cx="20" cy="21" r="1" />
       <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+    </svg>
+  );
+}
+
+function SettingsIcon({ active }: { active?: boolean }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={active ? "2.2" : "1.8"}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  );
+}
+
+function PeopleIcon({ active }: { active?: boolean }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={active ? "2.2" : "1.8"}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
     </svg>
   );
 }

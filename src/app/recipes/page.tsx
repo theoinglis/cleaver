@@ -1,12 +1,17 @@
 import { css } from "styled-system/css";
-import { getRecipes } from "@/lib/mealie";
+import { getRecipes, getUserFavourites } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
+import { getCurrentUser } from "@/lib/auth";
 import { CreateRecipeButton } from "@/components/create-recipe-modal";
 import { RecipeSearch } from "@/components/recipe-search";
 
 export default async function RecipesPage() {
   await initMealieAuth();
-  const { items: recipes, total } = await getRecipes(1, -1);
+  const user = await getCurrentUser();
+  const [{ items: recipes, total }, favouriteIds] = await Promise.all([
+    getRecipes(1, -1),
+    user ? getUserFavourites(user.id) : Promise.resolve([]),
+  ]);
 
   return (
     <main
@@ -52,7 +57,7 @@ export default async function RecipesPage() {
         </div>
         <CreateRecipeButton />
       </div>
-      <RecipeSearch recipes={recipes} />
+      <RecipeSearch recipes={recipes} favouriteIds={favouriteIds} />
     </main>
   );
 }

@@ -6,7 +6,10 @@ import {
   updateRecipeRating,
   updateRecipeTags,
   updateRecipeCategories,
+  addFavourite,
+  removeFavourite,
 } from "@/lib/mealie";
+import { getCurrentUser } from "@/lib/auth";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -43,6 +46,20 @@ export async function updateRecipeCategoriesAction(
   await updateRecipeCategories(slug, categories);
   revalidatePath(`/recipes/${slug}`);
   revalidatePath("/recipes");
+}
+
+export async function toggleFavouriteAction(slug: string, isFavourite: boolean) {
+  await initMealieAuth();
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Not authenticated");
+
+  if (isFavourite) {
+    await removeFavourite(user.id, slug);
+  } else {
+    await addFavourite(user.id, slug);
+  }
+  revalidatePath("/recipes");
+  revalidatePath(`/recipes/${slug}`);
 }
 
 export async function createRecipeAction(data: {

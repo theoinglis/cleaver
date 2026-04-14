@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
-import { getRecipe, getRecipeImageUrl, getShoppingLists, getCategories, getTags } from "@/lib/mealie";
+import { getRecipe, getRecipeImageUrl, getShoppingLists, getCategories, getTags, getUserFavourites } from "@/lib/mealie";
+import { getCurrentUser } from "@/lib/auth";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { formatDuration } from "@/lib/format";
 import { Recipe } from "@/lib/types";
@@ -9,6 +10,9 @@ import { RecipeActions } from "@/components/recipe-actions";
 import { StarRating } from "@/components/star-rating";
 import { EditableStarRating } from "@/components/editable-star-rating";
 import { RecipeTagEditor } from "@/components/recipe-tag-editor";
+import { FavouriteButton } from "@/components/favourite-button";
+import { RecipeScaler } from "@/components/recipe-scaler";
+import { WakeLock } from "@/components/wake-lock";
 
 function getServingsDisplay(recipe: Recipe): string | null {
   if (recipe.recipeYield) return recipe.recipeYield;
@@ -44,12 +48,26 @@ export default async function RecipePage({
     notFound();
   }
 
-  const [{ items: shoppingLists }, { items: allCategories }, { items: allTags }] =
-    await Promise.all([getShoppingLists(), getCategories(), getTags()]);
+  const user = await getCurrentUser();
+  const [{ items: shoppingLists }, { items: allCategories }, { items: allTags }, favouriteIds] =
+    await Promise.all([
+      getShoppingLists(),
+      getCategories(),
+      getTags(),
+      user ? getUserFavourites(user.id) : Promise.resolve([]),
+    ]);
+
+  const isFavourite = favouriteIds.includes(recipe.id);
 
   const imageUrl = getRecipeImageUrl(recipe.id);
   const description = cleanDescription(recipe.description);
   const servings = getServingsDisplay(recipe);
+  const numericServings =
+    recipe.recipeServings && recipe.recipeServings > 0
+      ? recipe.recipeServings
+      : recipe.recipeYieldQuantity && recipe.recipeYieldQuantity > 0
+        ? recipe.recipeYieldQuantity
+        : 0;
   const hasIngredients = recipe.recipeIngredient?.length > 0;
   const hasInstructions = recipe.recipeInstructions?.length > 0;
 
@@ -65,6 +83,7 @@ export default async function RecipePage({
 
   return (
     <main>
+      <WakeLock />
       {/* Hero */}
       <div
         className={css({
@@ -134,11 +153,20 @@ export default async function RecipePage({
             >
               {recipe.name}
             </h1>
-            <div className={css({ mt: "12px" })}>
+            <div className={css({ mt: "12px", display: "flex", alignItems: "center", gap: "12px" })}>
               <EditableStarRating
                 slug={recipe.slug}
                 rating={recipe.rating}
                 size={24}
+              />
+              <FavouriteButton
+                slug={recipe.slug}
+                isFavourite={isFavourite}
+                size={24}
+                className={css({
+                  color: "rgba(255,255,255,0.7)",
+                  _hover: { color: "white" },
+                })}
               />
             </div>
             {description && (
@@ -254,44 +282,10 @@ export default async function RecipePage({
         >
           {/* Ingredients */}
           {hasIngredients && (
-            <section>
-              <h2
-                className={css({
-                  fontSize: "20px",
-                  fontWeight: "700",
-                  color: "neutral.900",
-                  mb: "16px",
-                  letterSpacing: "-0.01em",
-                })}
-              >
-                Ingredients
-              </h2>
-              <ul
-                className={css({
-                  listStyle: "none",
-                  display: "flex",
-                  flexDirection: "column",
-                })}
-              >
-                {recipe.recipeIngredient.map((ing, i) => (
-                  <li
-                    key={ing.referenceId || i}
-                    className={css({
-                      py: "10px",
-                      borderBottom: "1px solid",
-                      borderColor: "neutral.100",
-                      fontSize: "15px",
-                      color: "neutral.700",
-                      lineHeight: "1.5",
-                      _first: { pt: "0" },
-                      _last: { borderBottom: "none" },
-                    })}
-                  >
-                    {ing.display || ing.originalText || ing.note}
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <RecipeScaler
+              ingredients={recipe.recipeIngredient}
+              baseServings={numericServings}
+            />
           )}
 
           {/* Instructions */}

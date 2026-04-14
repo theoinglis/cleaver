@@ -8,6 +8,10 @@ import {
   Cookbook,
   ParsedIngredient,
   CategoryOrTag,
+  HouseholdMember,
+  InviteToken,
+  HouseholdPreferences,
+  HouseholdStatistics,
 } from "./types";
 
 const MEALIE_URL = process.env.MEALIE_URL!;
@@ -220,6 +224,44 @@ export async function updateShoppingListItem(
   if (!res.ok) throw new Error(`Failed to update shopping list item: ${res.status}`);
 }
 
+export async function updateShoppingListItemNote(
+  itemId: string,
+  note: string
+): Promise<void> {
+  const getRes = await mealieGet(`/api/households/shopping/items/${itemId}`);
+  if (!getRes.ok) throw new Error(`Failed to fetch shopping item ${itemId}: ${getRes.status}`);
+  const item = await getRes.json();
+
+  const res = await mealiePut(`/api/households/shopping/items/${itemId}`, { ...item, note, display: note });
+  if (!res.ok) throw new Error(`Failed to update shopping list item: ${res.status}`);
+}
+
+export async function deleteShoppingListItem(itemId: string): Promise<void> {
+  const res = await mealieDelete(`/api/households/shopping/items/${itemId}`);
+  if (!res.ok) throw new Error(`Failed to delete shopping list item: ${res.status}`);
+}
+
+// Favourites
+
+export async function getUserFavourites(userId: string): Promise<string[]> {
+  const res = await mealieGet(`/api/users/${userId}/favorites`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Failed to fetch favourites: ${res.status}`);
+  const data = await res.json();
+  return (data.ratings || [])
+    .filter((r: { isFavorite: boolean }) => r.isFavorite)
+    .map((r: { recipeId: string }) => r.recipeId);
+}
+
+export async function addFavourite(userId: string, slug: string): Promise<void> {
+  const res = await mealiePost(`/api/users/${userId}/favorites/${slug}`);
+  if (!res.ok) throw new Error(`Failed to add favourite: ${res.status}`);
+}
+
+export async function removeFavourite(userId: string, slug: string): Promise<void> {
+  const res = await mealieDelete(`/api/users/${userId}/favorites/${slug}`);
+  if (!res.ok) throw new Error(`Failed to remove favourite: ${res.status}`);
+}
+
 // Mutations
 
 export async function createMealPlanEntry(
@@ -355,4 +397,63 @@ export async function updateRecipeCategories(
 ): Promise<void> {
   const res = await mealiePatch(`/api/recipes/${slug}`, { recipeCategory: categories });
   if (!res.ok) throw new Error(`Failed to update recipe categories: ${res.status}`);
+}
+
+// Household Members
+
+export async function getHouseholdMembers(): Promise<PaginatedResponse<HouseholdMember[]>> {
+  const res = await mealieGet("/api/households/members?perPage=50", { cache: "no-store" });
+  if (!res.ok) throw new Error(`Failed to fetch household members: ${res.status}`);
+  return res.json();
+}
+
+export async function getInviteTokens(): Promise<InviteToken[]> {
+  const res = await mealieGet("/api/households/invitations", { cache: "no-store" });
+  if (!res.ok) throw new Error(`Failed to fetch invite tokens: ${res.status}`);
+  return res.json();
+}
+
+export async function createInviteToken(uses: number): Promise<InviteToken> {
+  const res = await mealiePost("/api/households/invitations", { uses });
+  if (!res.ok) throw new Error(`Failed to create invite token: ${res.status}`);
+  return res.json();
+}
+
+export async function getHouseholdPreferences(): Promise<HouseholdPreferences> {
+  const res = await mealieGet("/api/households/preferences", { cache: "no-store" });
+  if (!res.ok) throw new Error(`Failed to fetch household preferences: ${res.status}`);
+  return res.json();
+}
+
+export async function updateHouseholdPreferences(
+  prefs: Partial<HouseholdPreferences>
+): Promise<HouseholdPreferences> {
+  const res = await mealiePut("/api/households/preferences", prefs);
+  if (!res.ok) throw new Error(`Failed to update household preferences: ${res.status}`);
+  return res.json();
+}
+
+export async function getHouseholdStatistics(): Promise<HouseholdStatistics> {
+  const res = await mealieGet("/api/households/statistics", { cache: "no-store" });
+  if (!res.ok) throw new Error(`Failed to fetch household statistics: ${res.status}`);
+  return res.json();
+}
+
+export async function updateMemberPermissions(
+  userId: string,
+  permissions: {
+    canInvite: boolean;
+    canManage: boolean;
+    canOrganize: boolean;
+  }
+): Promise<void> {
+  const res = await mealiePut("/api/households/permissions", {
+    userId,
+    ...permissions,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    const msg = body?.detail || `Failed to update permissions: ${res.status}`;
+    throw new Error(msg);
+  }
 }

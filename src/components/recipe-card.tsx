@@ -4,8 +4,15 @@ import { RecipeSummary } from "@/lib/types";
 import { getRecipeImageUrl } from "@/lib/mealie";
 import { formatDuration } from "@/lib/format";
 import { StarRating } from "@/components/star-rating";
+import { FavouriteButton } from "@/components/favourite-button";
 
-export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
+export function RecipeCard({
+  recipe,
+  isFavourite = false,
+}: {
+  recipe: RecipeSummary;
+  isFavourite?: boolean;
+}) {
   const imageUrl = getRecipeImageUrl(recipe.id);
   const time = formatDuration(recipe.totalTime || recipe.cookTime);
 
@@ -56,6 +63,25 @@ export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
             bg: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.15) 40%, transparent 100%)",
           })}
         />
+        <div
+          className={css({
+            position: "absolute",
+            top: "10px",
+            right: "10px",
+            zIndex: 2,
+          })}
+        >
+          <FavouriteButton
+            slug={recipe.slug}
+            isFavourite={isFavourite}
+            size={20}
+            className={css({
+              color: "rgba(255,255,255,0.7)",
+              _hover: { color: "white" },
+              filter: "drop-shadow(0 1px 3px rgba(0,0,0,0.3))",
+            })}
+          />
+        </div>
         <h3
           className={css({
             position: "absolute",

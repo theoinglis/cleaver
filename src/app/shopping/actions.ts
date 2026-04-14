@@ -2,6 +2,8 @@
 
 import {
   updateShoppingListItem,
+  updateShoppingListItemNote,
+  deleteShoppingListItem,
   addShoppingListItem,
   createShoppingList,
   addRecipeToShoppingList,
@@ -50,5 +52,27 @@ export async function addItemAction(listId: string, note: string) {
 export async function addRecipeToListAction(listId: string, recipeId: string) {
   await initMealieAuth();
   await addRecipeToShoppingList(listId, recipeId);
+  revalidatePath(`/shopping/${listId}`);
+}
+
+export async function updateItemNoteAction(
+  listId: string,
+  itemId: string,
+  note: string
+) {
+  await initMealieAuth();
+  await updateShoppingListItemNote(itemId, note);
+  revalidatePath(`/shopping/${listId}`);
+}
+
+export async function deleteItemAction(listId: string, itemId: string) {
+  await initMealieAuth();
+  await deleteShoppingListItem(itemId);
+  revalidatePath(`/shopping/${listId}`);
+}
+
+export async function deleteItemsAction(listId: string, itemIds: string[]) {
+  await initMealieAuth();
+  await Promise.all(itemIds.map((id) => deleteShoppingListItem(id)));
   revalidatePath(`/shopping/${listId}`);
 }

@@ -183,3 +183,54 @@ export interface AuthToken {
   access_token: string;
   token_type: string;
 }
+
+// Household member management
+
+export interface HouseholdMember {
+  id: string;
+  username: string;
+  fullName: string;
+  email: string;
+  authMethod: "Mealie" | "LDAP" | "OIDC";
+  admin: boolean;
+  group: string;
+  household: string;
+  advanced: boolean;
+  canInvite: boolean;
+  canManage: boolean;
+  canManageHousehold: boolean;
+  canOrganize: boolean;
+  groupId: string;
+  groupSlug: string;
+  householdId: string;
+  householdSlug: string;
+  tokens: { name: string; id: number; createdAt: string }[];
+  cacheKey: string;
+}
+
+export interface InviteToken {
+  token: string;
+  usesLeft: number;
+  groupId: string;
+  householdId: string;
+}
+
+export interface HouseholdPreferences {
+  id: string;
+  privateHousehold: boolean;
+  lockRecipeEditsFromOtherHouseholds: boolean;
+  firstDayOfWeek: number;
+  recipePublic: boolean;
+  recipeShowNutrition: boolean;
+  recipeShowAssets: boolean;
+  recipeLandscapeView: boolean;
+  recipeDisableComments: boolean;
+}
+
+export interface HouseholdStatistics {
+  totalRecipes: number;
+  totalUsers: number;
+  totalCategories: number;
+  totalTags: number;
+  totalTools: number;
+}
