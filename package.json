@@ -10,6 +10,7 @@
     "prepare": "panda codegen"
   },
   "dependencies": {
+    "@vercel/config": "^0.1.1",
     "framer-motion": "^12.38.0",
     "next": "16.2.3",
     "react": "19.2.4",
