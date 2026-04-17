@@ -9,6 +9,7 @@ import type { User } from "@/lib/types";
 import { UserMenu } from "./user-menu";
 
 const NAV_ITEMS = [
+  { href: "/", label: "Home", icon: HomeIcon },
   { href: "/recipes", label: "Recipes", icon: BookIcon },
   { href: "/cookbooks", label: "Cookbooks", icon: ShelfIcon },
   { href: "/planner", label: "Planner", icon: CalendarIcon },

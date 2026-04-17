@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { css } from "styled-system/css";
 import type { RecipeIngredient } from "@/lib/types";
 
 function formatQuantity(qty: number): string {
   if (qty === 0) return "";
-  // Common fractions
   const whole = Math.floor(qty);
   const frac = qty - whole;
   const fractions: [number, string][] = [
@@ -21,44 +20,80 @@ function formatQuantity(qty: number): string {
       return whole > 0 ? `${whole}${sym}` : sym;
     }
   }
-  // Round to 1 decimal if needed
   const rounded = Math.round(qty * 10) / 10;
   return rounded % 1 === 0 ? String(rounded) : rounded.toFixed(1);
 }
 
+type ScaledParts = {
+  foodName: string;
+  quantityText: string; // "2", "250 g", "1½ cup", ...
+  note: string; // preparation note e.g. "finely chopped"
+  originalText: string; // "2 onions, finely chopped"
+  hasStructuredDisplay: boolean;
+};
+
 function scaleIngredient(
   ing: RecipeIngredient,
   scale: number
-): string {
+): ScaledParts {
+  const originalText = ing.display || ing.originalText || ing.note || "";
+  const foodName = ing.food?.name || "";
+  const unit = ing.unit?.name || "";
+
   if (ing.disableAmount || !ing.quantity || ing.quantity === 0) {
-    return ing.display || ing.originalText || ing.note;
+    return {
+      foodName: foodName || originalText,
+      quantityText: "",
+      note: foodName ? ing.note || "" : "",
+      originalText,
+      hasStructuredDisplay: !!foodName,
+    };
   }
 
   const scaledQty = ing.quantity * scale;
   const qtyStr = formatQuantity(scaledQty);
-  const unit = ing.unit?.name || "";
-  const food = ing.food?.name || "";
-  const note = ing.note || "";
+  const quantityText = [qtyStr, unit].filter(Boolean).join(" ").trim();
 
-  // Try to rebuild from parts
-  const parts = [qtyStr, unit, food].filter(Boolean).join(" ");
-  if (note && food && note !== food) {
-    return `${parts}, ${note}`;
-  }
-  return parts || ing.display || ing.originalText || ing.note;
+  return {
+    foodName: foodName || originalText,
+    quantityText,
+    note: foodName ? ing.note || "" : "",
+    originalText,
+    hasStructuredDisplay: !!foodName,
+  };
 }
 
 export function RecipeScaler({
   ingredients,
   baseServings,
+  initialServings,
 }: {
   ingredients: RecipeIngredient[];
   baseServings: number;
+  /** Optional override, typically from `?servings=N` in the URL. */
+  initialServings?: number;
 }) {
-  const [servings, setServings] = useState(baseServings);
+  const [servings, setServings] = useState(
+    initialServings && initialServings > 0 ? initialServings : baseServings
+  );
+  const [showAllOriginals, setShowAllOriginals] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string | number>>(new Set());
+
   const scale = baseServings > 0 ? servings / baseServings : 1;
 
-  const scaledIngredients = useMemo(
+  // Keep the URL in sync with the servings control so reloads / shares preserve it.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (servings === baseServings) {
+      url.searchParams.delete("servings");
+    } else {
+      url.searchParams.set("servings", String(servings));
+    }
+    window.history.replaceState({}, "", url.toString());
+  }, [servings, baseServings]);
+
+  const scaled = useMemo(
     () => ingredients.map((ing) => scaleIngredient(ing, scale)),
     [ingredients, scale]
   );
@@ -71,6 +106,8 @@ export function RecipeScaler({
           alignItems: "center",
           justifyContent: "space-between",
           mb: "16px",
+          flexWrap: "wrap",
+          gap: "8px",
         })}
       >
         <h2
@@ -84,7 +121,6 @@ export function RecipeScaler({
           Ingredients
         </h2>
 
-        {/* Servings adjuster */}
         {baseServings > 0 && (
           <div
             className={css({
@@ -101,28 +137,13 @@ export function RecipeScaler({
             <button
               onClick={() => setServings(Math.max(1, servings - 1))}
               disabled={servings <= 1}
-              className={css({
-                w: "32px",
-                h: "32px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                bg: "transparent",
-                border: "none",
-                cursor: "pointer",
-                fontSize: "16px",
-                fontWeight: "600",
-                color: "neutral.500",
-                _hover: { bg: "neutral.100" },
-                _disabled: { opacity: 0.3, cursor: "default" },
-                transition: "all 0.15s",
-              })}
+              className={stepperClass}
             >
               &minus;
             </button>
             <span
               className={css({
-                minW: "48px",
+                minW: "54px",
                 textAlign: "center",
                 fontSize: "13px",
                 fontWeight: "600",
@@ -137,29 +158,15 @@ export function RecipeScaler({
                   fontSize: "11px",
                   fontWeight: "400",
                   color: "neutral.400",
-                  ml: "2px",
+                  ml: "3px",
                 })}
               >
-                {servings === 1 ? "srv" : "srv"}
+                srv
               </span>
             </span>
             <button
               onClick={() => setServings(servings + 1)}
-              className={css({
-                w: "32px",
-                h: "32px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                bg: "transparent",
-                border: "none",
-                cursor: "pointer",
-                fontSize: "16px",
-                fontWeight: "600",
-                color: "neutral.500",
-                _hover: { bg: "neutral.100" },
-                transition: "all 0.15s",
-              })}
+              className={stepperClass}
             >
               +
             </button>
@@ -167,18 +174,45 @@ export function RecipeScaler({
         )}
       </div>
 
-      {scale !== 1 && (
-        <p
+      <div
+        className={css({
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "8px",
+          mb: "8px",
+          minH: "20px",
+        })}
+      >
+        <span
           className={css({
             fontSize: "12px",
             color: "brand.500",
             fontWeight: "500",
-            mb: "12px",
           })}
         >
-          Scaled {scale > 1 ? "up" : "down"} from {baseServings} servings ({scale.toFixed(1)}x)
-        </p>
-      )}
+          {scale !== 1 && (
+            <>
+              Scaled {scale > 1 ? "up" : "down"} from {baseServings} ({scale.toFixed(1)}×)
+            </>
+          )}
+        </span>
+        <button
+          type="button"
+          onClick={() => setShowAllOriginals((v) => !v)}
+          className={css({
+            fontSize: "11px",
+            color: "neutral.500",
+            bg: "transparent",
+            border: "none",
+            cursor: "pointer",
+            fontWeight: "500",
+            _hover: { color: "neutral.700" },
+          })}
+        >
+          {showAllOriginals ? "Hide originals" : "Show originals"}
+        </button>
+      </div>
 
       <ul
         className={css({
@@ -187,24 +221,123 @@ export function RecipeScaler({
           flexDirection: "column",
         })}
       >
-        {scaledIngredients.map((text, i) => (
-          <li
-            key={ingredients[i].referenceId || i}
-            className={css({
-              py: "10px",
-              borderBottom: "1px solid",
-              borderColor: "neutral.100",
-              fontSize: "15px",
-              color: "neutral.700",
-              lineHeight: "1.5",
-              _first: { pt: "0" },
-              _last: { borderBottom: "none" },
-            })}
-          >
-            {text}
-          </li>
-        ))}
+        {scaled.map((parts, i) => {
+          const key = ingredients[i].referenceId || i;
+          const isOpen = showAllOriginals || expanded.has(key);
+          const hasOriginal =
+            parts.hasStructuredDisplay && parts.originalText.trim().length > 0;
+
+          return (
+            <li
+              key={key}
+              className={css({
+                borderBottom: "1px solid",
+                borderColor: "neutral.100",
+                _last: { borderBottom: "none" },
+              })}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  if (!hasOriginal) return;
+                  setExpanded((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(key)) next.delete(key);
+                    else next.add(key);
+                    return next;
+                  });
+                }}
+                className={css({
+                  w: "100%",
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: "12px",
+                  py: "10px",
+                  bg: "transparent",
+                  border: "none",
+                  textAlign: "left",
+                  cursor: hasOriginal ? "pointer" : "default",
+                  _hover: hasOriginal ? { bg: "neutral.50" } : {},
+                  transition: "background 0.12s ease",
+                  px: "4px",
+                  mx: "-4px",
+                  borderRadius: "4px",
+                })}
+              >
+                <div
+                  className={css({
+                    flex: 1,
+                    minW: 0,
+                    fontSize: "15px",
+                    color: "neutral.700",
+                    lineHeight: "1.4",
+                  })}
+                >
+                  <span className={css({ fontWeight: "500" })}>
+                    {parts.foodName}
+                  </span>
+                  {parts.note && (
+                    <span
+                      className={css({
+                        ml: "6px",
+                        fontSize: "13px",
+                        color: "neutral.400",
+                        fontStyle: "italic",
+                      })}
+                    >
+                      {parts.note}
+                    </span>
+                  )}
+                </div>
+                {parts.quantityText && (
+                  <span
+                    className={css({
+                      flexShrink: 0,
+                      fontSize: "14px",
+                      fontWeight: "600",
+                      color: "neutral.800",
+                      fontVariantNumeric: "tabular-nums",
+                    })}
+                  >
+                    {parts.quantityText}
+                  </span>
+                )}
+              </button>
+              {isOpen && hasOriginal && (
+                <div
+                  className={css({
+                    pb: "10px",
+                    pl: "4px",
+                    fontSize: "12px",
+                    color: "neutral.400",
+                    fontStyle: "italic",
+                    lineHeight: "1.4",
+                  })}
+                >
+                  {parts.originalText}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
 }
+
+const stepperClass = css({
+  w: "32px",
+  h: "32px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  bg: "transparent",
+  border: "none",
+  cursor: "pointer",
+  fontSize: "16px",
+  fontWeight: "600",
+  color: "neutral.500",
+  _hover: { bg: "neutral.100" },
+  _disabled: { opacity: 0.3, cursor: "default" },
+  transition: "all 0.15s",
+});

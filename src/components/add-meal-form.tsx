@@ -12,7 +12,34 @@ const MEAL_TYPES = [
   { value: "snack", label: "Snack" },
 ];
 
-export function AddMealButton({ date }: { date: string }) {
+type ParentEntryOption = {
+  id: number;
+  label: string;
+  entryType: string;
+};
+
+type RecipeResult = {
+  id: string;
+  name: string;
+  slug: string;
+  recipeServings: number | null;
+  recipeYieldQuantity: number | null;
+  recipeYield: string | null;
+};
+
+function recipeDefaultServings(r: Pick<RecipeResult, "recipeServings" | "recipeYieldQuantity">): number {
+  if (r.recipeServings && r.recipeServings > 0) return r.recipeServings;
+  if (r.recipeYieldQuantity && r.recipeYieldQuantity > 0) return r.recipeYieldQuantity;
+  return 4;
+}
+
+export function AddMealButton({
+  date,
+  parentOptions = [],
+}: {
+  date: string;
+  parentOptions?: ParentEntryOption[];
+}) {
   const [open, setOpen] = useState(false);
 
   if (!open) {
@@ -38,32 +65,40 @@ export function AddMealButton({ date }: { date: string }) {
     );
   }
 
-  return <AddMealForm date={date} onClose={() => setOpen(false)} />;
+  return (
+    <AddMealForm
+      date={date}
+      parentOptions={parentOptions}
+      onClose={() => setOpen(false)}
+    />
+  );
 }
 
 function AddMealForm({
   date,
+  parentOptions,
   onClose,
 }: {
   date: string;
+  parentOptions: ParentEntryOption[];
   onClose: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<
-    { id: string; name: string; slug: string }[]
-  >([]);
-  const [selectedRecipe, setSelectedRecipe] = useState<{
-    id: string;
-    name: string;
-  } | null>(null);
+  const [results, setResults] = useState<RecipeResult[]>([]);
+  const [selectedRecipe, setSelectedRecipe] = useState<RecipeResult | null>(
+    null
+  );
   const [mealType, setMealType] = useState("dinner");
+  const [servings, setServings] = useState<number>(4);
+  const [parentEntryId, setParentEntryId] = useState<string>("");
   const [showResults, setShowResults] = useState(false);
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (query.length < 2) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setResults([]);
       return;
     }
@@ -80,6 +115,14 @@ function AddMealForm({
     };
   }, [query]);
 
+  // When the meal type becomes "side", preselect the first available parent (if any)
+  useEffect(() => {
+    if (mealType === "side" && !parentEntryId && parentOptions.length > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setParentEntryId(String(parentOptions[0].id));
+    }
+  }, [mealType, parentEntryId, parentOptions]);
+
   function handleSubmit() {
     if (!selectedRecipe && !query.trim()) return;
 
@@ -91,12 +134,19 @@ function AddMealForm({
     } else {
       formData.set("title", query.trim());
     }
+    formData.set("servings", String(servings));
+    if (mealType === "side" && parentEntryId) {
+      formData.set("parentEntryId", parentEntryId);
+    }
 
     startTransition(async () => {
       await addMealAction(formData);
       onClose();
     });
   }
+
+  const isSide = mealType === "side";
+  const noParents = isSide && parentOptions.length === 0;
 
   return (
     <div
@@ -115,16 +165,7 @@ function AddMealForm({
       <select
         value={mealType}
         onChange={(e) => setMealType(e.target.value)}
-        className={css({
-          fontSize: "12px",
-          px: "6px",
-          py: "4px",
-          border: "1px solid",
-          borderColor: "neutral.200",
-          borderRadius: "6px",
-          bg: "white",
-          color: "neutral.700",
-        })}
+        className={selectClass}
       >
         {MEAL_TYPES.map((t) => (
           <option key={t.value} value={t.value}>
@@ -132,6 +173,25 @@ function AddMealForm({
           </option>
         ))}
       </select>
+
+      {isSide && (
+        <select
+          value={parentEntryId}
+          onChange={(e) => setParentEntryId(e.target.value)}
+          disabled={noParents}
+          className={selectClass}
+        >
+          {noParents ? (
+            <option value="">Add a main meal first</option>
+          ) : (
+            parentOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                Side for: {p.label}
+              </option>
+            ))
+          )}
+        </select>
+      )}
 
       <div className={css({ position: "relative" })}>
         {selectedRecipe ? (
@@ -211,9 +271,10 @@ function AddMealForm({
               <button
                 key={recipe.id}
                 onClick={() => {
-                  setSelectedRecipe({ id: recipe.id, name: recipe.name });
+                  setSelectedRecipe(recipe);
                   setShowResults(false);
                   setQuery(recipe.name);
+                  setServings(recipeDefaultServings(recipe));
                 }}
                 className={css({
                   display: "block",
@@ -239,10 +300,52 @@ function AddMealForm({
         )}
       </div>
 
+      {/* Servings stepper */}
+      <div
+        className={css({
+          display: "flex",
+          alignItems: "center",
+          gap: "4px",
+          fontSize: "11px",
+          color: "neutral.500",
+        })}
+      >
+        <span className={css({ flex: 1 })}>Serves</span>
+        <button
+          type="button"
+          onClick={() => setServings(Math.max(1, servings - 1))}
+          className={stepperButtonClass}
+        >
+          &minus;
+        </button>
+        <span
+          className={css({
+            minW: "24px",
+            textAlign: "center",
+            fontSize: "12px",
+            fontWeight: "600",
+            color: "neutral.700",
+          })}
+        >
+          {servings}
+        </span>
+        <button
+          type="button"
+          onClick={() => setServings(servings + 1)}
+          className={stepperButtonClass}
+        >
+          +
+        </button>
+      </div>
+
       <div className={css({ display: "flex", gap: "4px" })}>
         <button
           onClick={handleSubmit}
-          disabled={isPending || (!selectedRecipe && !query.trim())}
+          disabled={
+            isPending ||
+            (!selectedRecipe && !query.trim()) ||
+            noParents
+          }
           className={css({
             flex: 1,
             fontSize: "12px",
@@ -280,3 +383,31 @@ function AddMealForm({
     </div>
   );
 }
+
+const selectClass = css({
+  fontSize: "12px",
+  px: "6px",
+  py: "4px",
+  border: "1px solid",
+  borderColor: "neutral.200",
+  borderRadius: "6px",
+  bg: "white",
+  color: "neutral.700",
+});
+
+const stepperButtonClass = css({
+  w: "22px",
+  h: "22px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  bg: "neutral.50",
+  color: "neutral.600",
+  border: "1px solid",
+  borderColor: "neutral.200",
+  borderRadius: "4px",
+  cursor: "pointer",
+  fontSize: "12px",
+  fontWeight: "600",
+  _hover: { bg: "neutral.100" },
+});

@@ -314,6 +314,23 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   ],
 };
 
+// Default colors per category — used when no Mealie label is available.
+const CATEGORY_COLORS: Record<string, string> = {
+  "Vegetables & Greens": "#4ade80",
+  Fruit: "#fb923c",
+  Herbs: "#16a34a",
+  Spices: "#dc2626",
+  Meat: "#ef4444",
+  Fish: "#60a5fa",
+  Dairy: "#fef3c7",
+  Eggs: "#fde68a",
+  Bakery: "#d97706",
+  Pantry: "#a78bfa",
+  Frozen: "#93c5fd",
+  Drinks: "#38bdf8",
+  Other: "#d4d4d4",
+};
+
 // Map keyword categories and Mealie labels to consistent display names.
 // Mealie labels take priority, so we map our keyword categories to match them.
 const LABEL_ALIASES: Record<string, string> = {
@@ -472,10 +489,13 @@ export default async function ShoppingListPage({
       <AddShoppingItem listId={id} />
 
       {/* Unchecked items grouped by category */}
-      {grouped.map(({ label, items }) => (
+      {grouped.map(({ label, color, items }) => (
         <div key={label} className={css({ mb: "24px" })}>
           <h2
             className={css({
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
               fontSize: "13px",
               fontWeight: "600",
               textTransform: "uppercase",
@@ -485,6 +505,18 @@ export default async function ShoppingListPage({
               mt: "8px",
             })}
           >
+            <span
+              aria-hidden
+              style={{ backgroundColor: color }}
+              className={css({
+                display: "inline-block",
+                w: "8px",
+                h: "8px",
+                borderRadius: "50%",
+                flexShrink: 0,
+                boxShadow: "0 0 0 1px rgba(0,0,0,0.05)",
+              })}
+            />
             {label}
           </h2>
           <div
@@ -777,8 +809,9 @@ function mergeItems(
 
 function groupByCategory(
   items: MergedShoppingListItem[]
-): { label: string; items: MergedShoppingListItem[] }[] {
+): { label: string; color: string; items: MergedShoppingListItem[] }[] {
   const groups = new Map<string, MergedShoppingListItem[]>();
+  const groupColors = new Map<string, string>();
 
   for (const item of items) {
     // Priority: parsed category (keyword match) > Mealie label > Other
@@ -787,6 +820,10 @@ function groupByCategory(
     const existing = groups.get(label) || [];
     existing.push(item);
     groups.set(label, existing);
+    // Prefer a Mealie-assigned color; fall back to the category default.
+    if (!groupColors.has(label) && item.label?.color) {
+      groupColors.set(label, item.label.color);
+    }
   }
 
   // Sort: named labels first alphabetically, "Other" last
@@ -797,5 +834,10 @@ function groupByCategory(
     return a.localeCompare(b);
   });
 
-  return entries.map(([label, items]) => ({ label, items }));
+  return entries.map(([label, items]) => ({
+    label,
+    color:
+      groupColors.get(label) || CATEGORY_COLORS[label] || CATEGORY_COLORS.Other,
+    items,
+  }));
 }

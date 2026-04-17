@@ -20,33 +20,43 @@ function hashIndex(str: string): number {
 }
 
 export function RecipePlaceholder({ name }: { name: string }) {
-  const bg = WARM_PALETTES[hashIndex(name)];
-  const initial = name.charAt(0).toUpperCase();
+  const bg = WARM_PALETTES[hashIndex(name || "?")];
+  const initial = (name || "?").charAt(0).toUpperCase();
 
   return (
     <div
       className={css({
         position: "absolute",
         inset: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
         overflow: "hidden",
       })}
       style={{ background: bg }}
     >
-      <span
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="xMidYMid meet"
+        xmlns="http://www.w3.org/2000/svg"
         className={css({
-          fontSize: "280px",
-          fontWeight: "300",
-          color: "rgba(255,255,255,0.08)",
-          lineHeight: 1,
-          letterSpacing: "-0.05em",
-          userSelect: "none",
+          position: "absolute",
+          inset: 0,
+          w: "100%",
+          h: "100%",
         })}
       >
-        {initial}
-      </span>
+        <text
+          x="50"
+          y="50"
+          dominantBaseline="central"
+          textAnchor="middle"
+          fontSize="130"
+          fontWeight="300"
+          letterSpacing="-0.05em"
+          fill="rgba(255,255,255,0.22)"
+          style={{ userSelect: "none" }}
+        >
+          {initial}
+        </text>
+      </svg>
     </div>
   );
 }

@@ -9,6 +9,8 @@ import {
 } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { MealPlanEntry, ShoppingListItem } from "@/lib/types";
+import { RecipePlaceholder } from "@/components/recipe-placeholder";
+import { getMetaForEntries } from "@/lib/meal-plan-meta";
 
 const MEAL_TYPE_LABELS: Record<string, string> = {
   breakfast: "Breakfast",
@@ -68,6 +70,8 @@ export default async function HomePage() {
   const entries = mealPlansRes.items;
   const recentRecipes = recipesRes.items;
   const shoppingLists = shoppingListsRes.items;
+
+  const metaMap = await getMetaForEntries(entries.map((e) => String(e.id)));
 
   // Group meals by date
   const mealsByDate: Record<string, MealPlanEntry[]> = {
@@ -244,6 +248,10 @@ export default async function HomePage() {
                         entry.recipe?.name || entry.title || "Untitled";
                       const typeLabel =
                         MEAL_TYPE_LABELS[entry.entryType] || entry.entryType;
+                      const servings = metaMap.get(String(entry.id))?.servings ?? null;
+                      const recipeHref = hasRecipe
+                        ? `/recipes/${entry.recipe!.slug}${servings ? `?servings=${servings}` : ""}`
+                        : null;
                       return (
                         <div
                           key={entry.id}
@@ -258,20 +266,32 @@ export default async function HomePage() {
                             transition: "background 0.15s",
                           })}
                         >
-                          {hasRecipe && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={getRecipeImageUrl(entry.recipeId!)}
-                              alt=""
-                              className={css({
-                                w: "44px",
-                                h: "44px",
-                                borderRadius: "8px",
-                                objectFit: "cover",
-                                flexShrink: 0,
-                              })}
-                            />
-                          )}
+                          <div
+                            className={css({
+                              w: "44px",
+                              h: "44px",
+                              borderRadius: "8px",
+                              overflow: "hidden",
+                              flexShrink: 0,
+                              position: "relative",
+                              bg: "neutral.100",
+                            })}
+                          >
+                            {hasRecipe && entry.recipe?.image ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={getRecipeImageUrl(entry.recipeId!)}
+                                alt=""
+                                className={css({
+                                  w: "100%",
+                                  h: "100%",
+                                  objectFit: "cover",
+                                })}
+                              />
+                            ) : (
+                              <RecipePlaceholder name={name} />
+                            )}
+                          </div>
                           <div className={css({ flex: 1, minW: 0 })}>
                             <div
                               className={css({
@@ -285,9 +305,9 @@ export default async function HomePage() {
                             >
                               {typeLabel}
                             </div>
-                            {hasRecipe ? (
+                            {recipeHref ? (
                               <Link
-                                href={`/recipes/${entry.recipe!.slug}`}
+                                href={recipeHref}
                                 className={css({
                                   fontSize: "14px",
                                   fontWeight: "500",
@@ -309,6 +329,17 @@ export default async function HomePage() {
                               >
                                 {name}
                               </span>
+                            )}
+                            {servings && (
+                              <div
+                                className={css({
+                                  fontSize: "11px",
+                                  color: "neutral.400",
+                                  mt: "2px",
+                                })}
+                              >
+                                serves {Number.isInteger(servings) ? servings : servings.toFixed(1)}
+                              </div>
                             )}
                           </div>
                         </div>
@@ -522,17 +553,31 @@ export default async function HomePage() {
                 transition: "box-shadow 0.2s ease",
               })}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={getRecipeImageUrl(recipe.id)}
-                alt={recipe.name}
+              <div
                 className={css({
+                  position: "relative",
                   w: "100%",
                   h: "100px",
                   sm: { h: "120px" },
-                  objectFit: "cover",
+                  overflow: "hidden",
+                  bg: "neutral.100",
                 })}
-              />
+              >
+                {recipe.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={getRecipeImageUrl(recipe.id)}
+                    alt={recipe.name}
+                    className={css({
+                      w: "100%",
+                      h: "100%",
+                      objectFit: "cover",
+                    })}
+                  />
+                ) : (
+                  <RecipePlaceholder name={recipe.name} />
+                )}
+              </div>
               <div className={css({ p: "10px" })}>
                 <h3
                   className={css({

@@ -4,7 +4,7 @@
     {
       "name": "dev",
       "runtimeExecutable": "/Users/theo/.nvm/versions/node/v22.22.2/bin/node",
-      "runtimeArgs": ["node_modules/.bin/next", "dev"],
+      "runtimeArgs": ["node_modules/next/dist/bin/next", "dev"],
       "port": 3000,
       "env": {
         "PATH": "/Users/theo/.nvm/versions/node/v22.22.2/bin:/usr/local/bin:/usr/bin:/bin"

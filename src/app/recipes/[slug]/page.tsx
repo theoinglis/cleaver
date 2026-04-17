@@ -39,10 +39,14 @@ function cleanDescription(desc: string | null): string | null {
 
 export default async function RecipePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ servings?: string }>;
 }) {
   const { slug } = await params;
+  const { servings: servingsParam } = await searchParams;
+  const initialServings = servingsParam ? parseFloat(servingsParam) : undefined;
   await initMealieAuth();
 
   let recipe: Recipe;
@@ -318,6 +322,7 @@ export default async function RecipePage({
             <RecipeScaler
               ingredients={recipe.recipeIngredient}
               baseServings={numericServings}
+              initialServings={initialServings}
             />
           )}
 
