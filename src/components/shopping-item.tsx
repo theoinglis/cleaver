@@ -36,7 +36,12 @@ export function ShoppingItem({
   quantityDisplay?: string;
   quantity?: number;
   unitName?: string;
-  rawTexts?: { text: string; recipeName?: string; recipeSlug?: string }[];
+  rawTexts?: {
+    prefix?: string;
+    body: string;
+    recipeName?: string;
+    recipeSlug?: string;
+  }[];
   checked: boolean;
   recipes?: { recipeId: string; name: string; slug: string }[];
 }) {
@@ -609,21 +614,36 @@ export function ShoppingItem({
               >
                 <span
                   className={css({
-                    color: "neutral.500",
-                    fontStyle: "italic",
                     minW: 0,
                     maxW: "100%",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
-                    // Italic glyphs lean past their box on the right
-                    // edge — give them a hair of room so the trailing
-                    // letters don't get clipped by overflow:hidden.
-                    pr: "4px",
                   })}
-                  title={rt.text}
+                  title={
+                    rt.prefix ? `${rt.prefix}× ${rt.body}` : rt.body
+                  }
                 >
-                  {rt.text}
+                  {rt.prefix && (
+                    <>
+                      <span
+                        className={css({
+                          color: "neutral.700",
+                          fontWeight: "600",
+                          fontVariantNumeric: "tabular-nums",
+                        })}
+                      >
+                        {rt.prefix}×
+                      </span>{" "}
+                    </>
+                  )}
+                  <span
+                    className={css({
+                      color: "neutral.500",
+                    })}
+                  >
+                    {rt.body}
+                  </span>
                 </span>
                 {rt.recipeName && (
                   <span

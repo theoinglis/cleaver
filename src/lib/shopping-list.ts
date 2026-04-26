@@ -588,7 +588,12 @@ function formatScale(scale: number): string {
 export function buildRawTexts(
   items: ShoppingListItem[],
   recipeLookup: Map<string, { name: string; slug: string }>
-): { text: string; recipeName?: string; recipeSlug?: string }[] {
+): {
+  prefix?: string;
+  body: string;
+  recipeName?: string;
+  recipeSlug?: string;
+}[] {
   return items.map((item) => {
     // Strip Mealie's pre-baked multiplier prefix so "200 100g feta, cubed"
     // becomes "100g feta, cubed", then prefix it ourselves with the
@@ -625,10 +630,10 @@ export function buildRawTexts(
       }
     }
 
-    const text = prefix ? `${prefix}× ${cleaned}` : cleaned;
     const recipeInfo = ref ? recipeLookup.get(ref.recipeId) : undefined;
     return {
-      text,
+      prefix: prefix ?? undefined,
+      body: cleaned,
       recipeName: recipeInfo?.name,
       recipeSlug: recipeInfo?.slug,
     };

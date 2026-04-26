@@ -1,0 +1,155 @@
+{
+  "id": "f10c162c-ed18-4d95-8a1e-61ab3a0bd9a8",
+  "prevId": "57544c3b-3711-4c87-a4bc-ab5a68d0f04b",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.meal_plan_entry_meta": {
+      "name": "meal_plan_entry_meta",
+      "schema": "",
+      "columns": {
+        "mealie_entry_id": {
+          "name": "mealie_entry_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "servings": {
+          "name": "servings",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_entry_id": {
+          "name": "parent_entry_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "meal_plan_entry_meta_parent_idx": {
+          "name": "meal_plan_entry_meta_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.shopping_item_recipe_link": {
+      "name": "shopping_item_recipe_link",
+      "schema": "",
+      "columns": {
+        "mealie_list_id": {
+          "name": "mealie_list_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "food_name_lower": {
+          "name": "food_name_lower",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mealie_recipe_id": {
+          "name": "mealie_recipe_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipe_scale": {
+          "name": "recipe_scale",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "shopping_item_recipe_link_list_idx": {
+          "name": "shopping_item_recipe_link_list_idx",
+          "columns": [
+            {
+              "expression": "mealie_list_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "shopping_item_recipe_link_mealie_list_id_food_name_lower_pk": {
+          "name": "shopping_item_recipe_link_mealie_list_id_food_name_lower_pk",
+          "columns": [
+            "mealie_list_id",
+            "food_name_lower"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

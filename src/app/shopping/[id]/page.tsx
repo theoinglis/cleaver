@@ -12,6 +12,7 @@ import {
   ShoppingEditToggle,
 } from "@/components/shopping-editing";
 import { enrichItems, mergeItems, groupByCategory } from "@/lib/shopping-list";
+import { getLinksForList } from "@/lib/shopping-link-meta";
 
 export default async function ShoppingListPage({
   params,
@@ -44,8 +45,32 @@ export default async function ShoppingListPage({
   // Parse unlinked items via Mealie's NLP parser
   const enriched = await enrichItems(unchecked);
 
+  // For items where Mealie's recipeReferences is empty, fall back to our
+  // own (foodNameLower → recipeId) link table. We snapshot links at
+  // add-time + via a heuristic backfill, so this catches items Mealie
+  // forgot due to manual edits or its consolidate function.
+  const linksMap = await getLinksForList(id);
+  const augmented = enriched.map((item) => {
+    if (item.recipeReferences && item.recipeReferences.length > 0) return item;
+    const foodName = item.food?.name?.trim().toLowerCase();
+    if (!foodName) return item;
+    const link = linksMap.get(foodName);
+    if (!link) return item;
+    return {
+      ...item,
+      recipeReferences: [
+        {
+          recipeId: link.recipeId,
+          recipeQuantity: link.recipeScale ?? 1,
+          recipeScale: link.recipeScale ?? 1,
+          recipeNote: "",
+        },
+      ],
+    };
+  });
+
   // Merge duplicates, then group by category
-  const merged = mergeItems(enriched, recipeLookup);
+  const merged = mergeItems(augmented, recipeLookup);
   const grouped = groupByCategory(merged);
 
   return (

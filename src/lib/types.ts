@@ -111,7 +111,14 @@ export interface MergedShoppingListItem extends ShoppingListItem {
   foodName: string;
   quantityDisplay: string;
   unitName: string;
-  rawTexts: { text: string; recipeName?: string; recipeSlug?: string }[];
+  rawTexts: {
+    /** Optional scale prefix like "2" — rendered as "2× " in front of body. */
+    prefix?: string;
+    /** Cleaned ingredient text, e.g. "100g feta, cubed". */
+    body: string;
+    recipeName?: string;
+    recipeSlug?: string;
+  }[];
   parsedCategory?: string;
   recipes: { recipeId: string; name: string; slug: string }[];
 }

@@ -6,10 +6,12 @@ import {
   updateMealPlanEntry,
   searchRecipes,
   addRecipeToShoppingList,
+  getRecipe,
 } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { revalidatePath } from "next/cache";
 import { upsertMeta, deleteMeta, getMetaForEntries } from "@/lib/meal-plan-meta";
+import { recordLinks } from "@/lib/shopping-link-meta";
 
 export async function addMealAction(formData: FormData) {
   await initMealieAuth();
@@ -115,6 +117,27 @@ export async function addMealsToShoppingListAction(
   await initMealieAuth();
   for (const recipeId of recipeIds) {
     await addRecipeToShoppingList(listId, recipeId);
+
+    // Snapshot which food names came from this recipe into our DB so the
+    // shopping list can keep showing recipe origin even after Mealie's
+    // own recipeReferences gets dropped (manual edits, consolidate, …).
+    try {
+      const recipe = await getRecipe(recipeId);
+      const foodNames = (recipe.recipeIngredient || [])
+        .map((ing) => ing.food?.name?.trim())
+        .filter((n): n is string => !!n);
+      if (foodNames.length > 0) {
+        await recordLinks({
+          listId,
+          recipeId,
+          recipeScale: 1,
+          foodNames,
+        });
+      }
+    } catch {
+      // Best-effort — don't fail the whole add if we can't fetch the
+      // recipe to record links.
+    }
   }
   revalidatePath("/shopping");
 }
