@@ -311,12 +311,14 @@ export function RecipeScaler({
                   className={css({
                     display: "flex",
                     alignItems: "baseline",
-                    gap: "8px",
+                    gap: "12px",
                   })}
                 >
-                  {/* Food name + quantity sit together so the row reads
-                      like a shopping-list line ("feta — 200 g"); the
-                      preparation note follows after, smaller and muted. */}
+                  {/* Food name + quantity sit together on the left so the
+                      row reads like a shopping-list line ("feta — 200 g").
+                      The preparation note stays on the right for easier
+                      scanning of "what to do" once you've grabbed the
+                      ingredient. */}
                   <div
                     className={css({
                       flex: 1,
@@ -346,19 +348,22 @@ export function RecipeScaler({
                         {parts.quantityText}
                       </span>
                     )}
-                    {parts.note && (
-                      <span
-                        className={css({
-                          fontSize: "13px",
-                          color: "neutral.400",
-                          fontWeight: "400",
-                          fontStyle: "italic",
-                        })}
-                      >
-                        {parts.note}
-                      </span>
-                    )}
                   </div>
+                  {parts.note && (
+                    <span
+                      className={css({
+                        flexShrink: 0,
+                        fontSize: "13px",
+                        color: "neutral.400",
+                        fontWeight: "400",
+                        fontStyle: "italic",
+                        textAlign: "right",
+                        maxW: "50%",
+                      })}
+                    >
+                      {parts.note}
+                    </span>
+                  )}
                   <span
                     className={css({
                       flexShrink: 0,
