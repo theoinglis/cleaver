@@ -366,6 +366,27 @@ export const LABEL_ALIASES: Record<string, string> = {
 };
 
 /**
+ * When Mealie scales a recipe into a shopping list (e.g. 2× servings of a
+ * "100g feta" line), it doesn't rewrite the display string — it just
+ * prepends the new multiplier, leaving you with `"200 100g feta, cubed"`.
+ * If we feed that to the parser it reads `200` as the quantity and `100g`
+ * as a unit (which doesn't exist), losing the real grams unit. Strip the
+ * leading multiplier before parsing whenever it matches the item's
+ * already-set quantity.
+ */
+export function stripLeadingMultiplier(
+  text: string,
+  quantity: number | null | undefined
+): string {
+  if (!quantity || quantity <= 0) return text;
+  const m = text.match(/^(\d+(?:\.\d+)?)\s+([\s\S]*)$/);
+  if (!m) return text;
+  const leadingNum = parseFloat(m[1]);
+  if (Math.abs(leadingNum - quantity) > 0.001) return text;
+  return m[2].trim();
+}
+
+/**
  * Enrich items that don't have a linked food by calling Mealie's NLP parser.
  * Gives us structured food names and potentially labels for categorisation.
  */
@@ -377,7 +398,9 @@ export async function enrichItems(
 
   let parsed: ParsedIngredient[] = [];
   try {
-    const texts = unlinked.map((item) => item.display || item.note);
+    const texts = unlinked.map((item) =>
+      stripLeadingMultiplier(item.display || item.note, item.quantity)
+    );
     parsed = await parseIngredients(texts);
   } catch {
     // Parser failed — return items as-is, keyword fallback will still work
@@ -396,6 +419,13 @@ export async function enrichItems(
     const p = parsedMap.get(item.id);
     if (!p?.ingredient?.food) return item;
 
+    // Prefer Mealie's existing quantity over the parser's. After we
+    // stripped the leading multiplier, the parser sees the unscaled
+    // per-unit quantity (e.g. 100 in "100g feta") — but Mealie's
+    // item.quantity holds the already-scaled total (e.g. 200), which is
+    // what the user actually needs to buy.
+    const hasMealieQuantity =
+      typeof item.quantity === "number" && item.quantity > 0;
     return {
       ...item,
       food: {
@@ -409,7 +439,9 @@ export async function enrichItems(
             abbreviation: p.ingredient.unit.abbreviation,
           }
         : item.unit,
-      quantity: p.ingredient.quantity ?? item.quantity,
+      quantity: hasMealieQuantity
+        ? item.quantity
+        : (p.ingredient.quantity ?? item.quantity),
       label: p.ingredient.food.label
         ? {
             id: p.ingredient.food.label.id,
@@ -469,7 +501,13 @@ export function buildRawTexts(
   recipeLookup: Map<string, { name: string; slug: string }>
 ): { text: string; recipeName?: string }[] {
   return items.map((item) => {
-    const text = item.display || item.note;
+    // Strip Mealie's "scaled multiplier" prefix here too so the expanded
+    // raw line reads as the original recipe text (e.g. "100g feta, cubed")
+    // rather than the duplicated "200 100g feta, cubed".
+    const text = stripLeadingMultiplier(
+      item.display || item.note,
+      item.quantity
+    );
     const ref = item.recipeReferences?.[0];
     const recipeName = ref ? recipeLookup.get(ref.recipeId)?.name : undefined;
     return { text, recipeName };
