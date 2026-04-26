@@ -6,6 +6,12 @@ export default defineConfig({
   exclude: [],
   theme: {
     extend: {
+      keyframes: {
+        slideUp: {
+          "0%": { transform: "translateY(100%)" },
+          "100%": { transform: "translateY(0)" },
+        },
+      },
       tokens: {
         colors: {
           brand: {

@@ -1,7 +1,21 @@
 "use client";
 
-import { useState, useRef, useEffect, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { css } from "styled-system/css";
+import {
+  autoUpdate,
+  flip,
+  FloatingFocusManager,
+  FloatingPortal,
+  offset,
+  shift,
+  size,
+  useClick,
+  useDismiss,
+  useFloating,
+  useInteractions,
+  useRole,
+} from "@floating-ui/react";
 import { CategoryOrTag } from "@/lib/types";
 import {
   updateRecipeTagsAction,
@@ -19,6 +33,25 @@ interface RecipeTagEditorProps {
   available: CategoryOrTag[];
 }
 
+/**
+ * Returns true when the viewport is at or below `maxWidthPx`. Updates on
+ * resize. Used to switch between an anchored dropdown and a bottom sheet.
+ */
+function useIsMobile(maxWidthPx = 640) {
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${maxWidthPx}px)`);
+    // Initial sync — `setState in effect` is intended here so the value
+    // reflects the actual viewport on mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsMobile(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, [maxWidthPx]);
+  return isMobile;
+}
+
 export function RecipeTagEditor({
   slug,
   type,
@@ -29,21 +62,48 @@ export function RecipeTagEditor({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [isPending, startTransition] = useTransition();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const isMobile = useIsMobile();
 
+  // Floating UI: anchor the popover to the Add button. On mobile we still use
+  // the same hooks (for click/dismiss handlers) but render the popup as a
+  // bottom sheet via FloatingPortal, ignoring the computed position.
+  const { refs, floatingStyles, context } = useFloating({
+    open,
+    onOpenChange: setOpen,
+    placement: "bottom-start",
+    whileElementsMounted: autoUpdate,
+    middleware: [
+      offset(6),
+      flip({ padding: 12 }),
+      shift({ padding: 12 }),
+      size({
+        padding: 12,
+        apply({ availableHeight, elements }) {
+          // Cap the dropdown height so the list scrolls instead of pushing
+          // off-screen.
+          Object.assign(elements.floating.style, {
+            maxHeight: `${Math.max(160, Math.min(360, availableHeight))}px`,
+          });
+        },
+      }),
+    ],
+  });
+
+  const click = useClick(context);
+  const dismiss = useDismiss(context);
+  const role = useRole(context, { role: "dialog" });
+  const { getReferenceProps, getFloatingProps } = useInteractions([
+    click,
+    dismiss,
+    role,
+  ]);
+
+  // Reset the search field whenever the popover closes.
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setSearch("");
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    if (!open) setSearch("");
+  }, [open]);
 
-  const selectedIds = new Set(items.map((i) => i.id));
+  const selectedIds = useMemo(() => new Set(items.map((i) => i.id)), [items]);
   const filtered = available.filter(
     (a) =>
       !selectedIds.has(a.id) &&
@@ -67,10 +127,12 @@ export function RecipeTagEditor({
   }
 
   function addItem(item: CategoryOrTag) {
-    const newItems = [...items, { id: item.id, name: item.name, slug: item.slug }];
+    const newItems = [
+      ...items,
+      { id: item.id, name: item.name, slug: item.slug },
+    ];
     save(newItems);
     setSearch("");
-    inputRef.current?.focus();
   }
 
   function removeItem(id: string) {
@@ -102,7 +164,7 @@ export function RecipeTagEditor({
   const pillColor = type === "category" ? "brand" : "neutral";
 
   return (
-    <div ref={containerRef} className={css({ position: "relative" })}>
+    <div>
       <div
         className={css({
           fontSize: "11px",
@@ -162,10 +224,8 @@ export function RecipeTagEditor({
           </span>
         ))}
         <button
-          onClick={() => {
-            setOpen(true);
-            setTimeout(() => inputRef.current?.focus(), 0);
-          }}
+          ref={refs.setReference}
+          {...getReferenceProps()}
           className={css({
             display: "inline-flex",
             alignItems: "center",
@@ -189,118 +249,248 @@ export function RecipeTagEditor({
       </div>
 
       {open && (
-        <div
-          className={css({
-            position: "absolute",
-            top: "100%",
-            left: 0,
-            mt: "6px",
-            w: "260px",
-            bg: "white",
-            borderRadius: "10px",
-            shadow: "0 4px 20px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08)",
-            border: "1px solid",
-            borderColor: "neutral.200",
-            zIndex: 100,
-            overflow: "hidden",
-          })}
-        >
-          <div className={css({ p: "8px", borderBottom: "1px solid", borderColor: "neutral.100" })}>
-            <input
-              ref={inputRef}
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && canCreate) {
-                  handleCreate();
-                } else if (e.key === "Enter" && filtered.length === 1) {
-                  addItem(filtered[0]);
-                } else if (e.key === "Escape") {
-                  setOpen(false);
-                  setSearch("");
-                }
-              }}
-              placeholder={`Search ${label.toLowerCase()}...`}
-              className={css({
-                w: "100%",
-                border: "none",
-                outline: "none",
-                fontSize: "13px",
-                color: "neutral.800",
-                py: "4px",
-                px: "4px",
-                _placeholder: { color: "neutral.400" },
-              })}
-            />
-          </div>
-          <div
-            className={css({
-              maxH: "200px",
-              overflow: "auto",
-              py: "4px",
-            })}
-          >
-            {filtered.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => addItem(item)}
-                className={css({
-                  display: "block",
-                  w: "100%",
-                  textAlign: "left",
-                  px: "12px",
-                  py: "8px",
-                  fontSize: "13px",
-                  color: "neutral.700",
-                  bg: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                  _hover: { bg: "neutral.50" },
-                })}
-              >
-                {item.name}
-              </button>
-            ))}
-            {canCreate && (
-              <button
-                onClick={handleCreate}
-                className={css({
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  w: "100%",
-                  textAlign: "left",
-                  px: "12px",
-                  py: "8px",
-                  fontSize: "13px",
-                  color: "brand.600",
-                  fontWeight: "500",
-                  bg: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                  _hover: { bg: "brand.50" },
-                })}
-              >
-                <PlusIcon size={12} /> Create &ldquo;{search.trim()}&rdquo;
-              </button>
-            )}
-            {filtered.length === 0 && !canCreate && (
+        <FloatingPortal>
+          {isMobile ? (
+            // Mobile: bottom sheet. We dim the page and slide the panel from
+            // the bottom edge so it's always reachable on a tall page.
+            <FloatingFocusManager context={context} modal>
+              <>
+                <div
+                  className={css({
+                    position: "fixed",
+                    inset: 0,
+                    bg: "rgba(0,0,0,0.35)",
+                    zIndex: 90,
+                  })}
+                  onClick={() => setOpen(false)}
+                />
+                <div
+                  // eslint-disable-next-line react-hooks/refs
+                  ref={refs.setFloating}
+                  {...getFloatingProps()}
+                  className={css({
+                    position: "fixed",
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    bg: "white",
+                    borderTopLeftRadius: "16px",
+                    borderTopRightRadius: "16px",
+                    shadow: "0 -8px 32px rgba(0,0,0,0.18)",
+                    zIndex: 100,
+                    pb: "env(safe-area-inset-bottom, 0px)",
+                    maxH: "75vh",
+                    display: "flex",
+                    flexDirection: "column",
+                    animation: "slideUp 0.18s ease-out",
+                  })}
+                  // Floating UI sets inline styles on the floating element;
+                  // override its computed position with our fixed layout.
+                  style={{
+                    position: "fixed",
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    top: "auto",
+                    transform: "none",
+                    width: "auto",
+                    maxHeight: "75vh",
+                  }}
+                >
+                  <div
+                    aria-hidden
+                    className={css({
+                      w: "36px",
+                      h: "4px",
+                      bg: "neutral.200",
+                      borderRadius: "999px",
+                      mx: "auto",
+                      mt: "8px",
+                      mb: "4px",
+                    })}
+                  />
+                  <PopupContent
+                    label={label}
+                    search={search}
+                    setSearch={setSearch}
+                    filtered={filtered}
+                    canCreate={canCreate}
+                    onAdd={addItem}
+                    onCreate={handleCreate}
+                    onClose={() => setOpen(false)}
+                    mobile
+                  />
+                </div>
+              </>
+            </FloatingFocusManager>
+          ) : (
+            <FloatingFocusManager context={context} modal={false}>
               <div
+                // eslint-disable-next-line react-hooks/refs
+                ref={refs.setFloating}
+                style={floatingStyles}
+                {...getFloatingProps()}
                 className={css({
-                  px: "12px",
-                  py: "8px",
-                  fontSize: "13px",
-                  color: "neutral.400",
+                  w: "260px",
+                  bg: "white",
+                  borderRadius: "10px",
+                  shadow:
+                    "0 4px 20px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08)",
+                  border: "1px solid",
+                  borderColor: "neutral.200",
+                  zIndex: 100,
+                  overflow: "hidden",
+                  display: "flex",
+                  flexDirection: "column",
                 })}
               >
-                No {label.toLowerCase()} found
+                <PopupContent
+                  label={label}
+                  search={search}
+                  setSearch={setSearch}
+                  filtered={filtered}
+                  canCreate={canCreate}
+                  onAdd={addItem}
+                  onCreate={handleCreate}
+                  onClose={() => setOpen(false)}
+                />
               </div>
-            )}
-          </div>
-        </div>
+            </FloatingFocusManager>
+          )}
+        </FloatingPortal>
       )}
     </div>
+  );
+}
+
+function PopupContent({
+  label,
+  search,
+  setSearch,
+  filtered,
+  canCreate,
+  onAdd,
+  onCreate,
+  onClose,
+  mobile = false,
+}: {
+  label: string;
+  search: string;
+  setSearch: (s: string) => void;
+  filtered: CategoryOrTag[];
+  canCreate: boolean;
+  onAdd: (item: CategoryOrTag) => void;
+  onCreate: () => void;
+  onClose: () => void;
+  mobile?: boolean;
+}) {
+  return (
+    <>
+      <div
+        className={css({
+          p: mobile ? "12px 16px" : "8px",
+          borderBottom: "1px solid",
+          borderColor: "neutral.100",
+        })}
+      >
+        <input
+          autoFocus
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && canCreate) {
+              onCreate();
+            } else if (e.key === "Enter" && filtered.length === 1) {
+              onAdd(filtered[0]);
+            } else if (e.key === "Escape") {
+              onClose();
+            }
+          }}
+          placeholder={`Search ${label.toLowerCase()}...`}
+          className={css({
+            w: "100%",
+            border: mobile ? "1px solid" : "none",
+            borderColor: mobile ? "neutral.200" : undefined,
+            borderRadius: mobile ? "8px" : 0,
+            outline: "none",
+            fontSize: mobile ? "15px" : "13px",
+            color: "neutral.800",
+            py: mobile ? "8px" : "4px",
+            px: mobile ? "10px" : "4px",
+            _placeholder: { color: "neutral.400" },
+            _focus: mobile
+              ? { borderColor: "brand.400" }
+              : undefined,
+          })}
+        />
+      </div>
+      <div
+        className={css({
+          flex: 1,
+          minH: 0,
+          overflowY: "auto",
+          py: "4px",
+        })}
+      >
+        {filtered.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => onAdd(item)}
+            className={css({
+              display: "block",
+              w: "100%",
+              textAlign: "left",
+              px: mobile ? "16px" : "12px",
+              py: mobile ? "12px" : "8px",
+              fontSize: mobile ? "15px" : "13px",
+              color: "neutral.700",
+              bg: "transparent",
+              border: "none",
+              cursor: "pointer",
+              _hover: { bg: "neutral.50" },
+            })}
+          >
+            {item.name}
+          </button>
+        ))}
+        {canCreate && (
+          <button
+            onClick={onCreate}
+            className={css({
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              w: "100%",
+              textAlign: "left",
+              px: mobile ? "16px" : "12px",
+              py: mobile ? "12px" : "8px",
+              fontSize: mobile ? "15px" : "13px",
+              color: "brand.600",
+              fontWeight: "500",
+              bg: "transparent",
+              border: "none",
+              cursor: "pointer",
+              _hover: { bg: "brand.50" },
+            })}
+          >
+            <PlusIcon size={12} /> Create &ldquo;{search.trim()}&rdquo;
+          </button>
+        )}
+        {filtered.length === 0 && !canCreate && (
+          <div
+            className={css({
+              px: mobile ? "16px" : "12px",
+              py: mobile ? "12px" : "8px",
+              fontSize: mobile ? "15px" : "13px",
+              color: "neutral.400",
+            })}
+          >
+            No {label.toLowerCase()} found
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
