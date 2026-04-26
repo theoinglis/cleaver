@@ -3,12 +3,13 @@
 import {
   createMealPlanEntry,
   deleteMealPlanEntry,
+  updateMealPlanEntry,
   searchRecipes,
   addRecipeToShoppingList,
 } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { revalidatePath } from "next/cache";
-import { upsertMeta, deleteMeta } from "@/lib/meal-plan-meta";
+import { upsertMeta, deleteMeta, getMetaForEntries } from "@/lib/meal-plan-meta";
 
 export async function addMealAction(formData: FormData) {
   await initMealieAuth();
@@ -60,6 +61,35 @@ export async function deleteMealAction(id: number) {
   await initMealieAuth();
   await deleteMealPlanEntry(id);
   await deleteMeta(String(id));
+  revalidatePath("/planner");
+  revalidatePath("/");
+}
+
+/**
+ * Move a meal plan entry to a different date and/or entry type, used by
+ * planner edit-mode drag-and-drop. If the entry was a side, dropping it on a
+ * non-side section also clears its parent (it becomes its own meal). Dropping
+ * a main on a "side" section makes it a side without a parent (orphan side).
+ */
+export async function moveMealAction(
+  id: number,
+  date: string,
+  entryType: string
+) {
+  await initMealieAuth();
+  await updateMealPlanEntry(id, { date, entryType });
+
+  // If we changed the entryType, the parent linkage may no longer make sense
+  // — clear it so the side doesn't render under a now-stale parent.
+  const meta = (await getMetaForEntries([String(id)])).get(String(id));
+  if (meta && meta.parentEntryId) {
+    await upsertMeta({
+      mealieEntryId: String(id),
+      servings: meta.servings,
+      parentEntryId: null,
+    });
+  }
+
   revalidatePath("/planner");
   revalidatePath("/");
 }

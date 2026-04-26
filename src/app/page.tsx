@@ -10,27 +10,13 @@ import {
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { MealPlanEntry, ShoppingListItem } from "@/lib/types";
 import { RecipePlaceholder } from "@/components/recipe-placeholder";
+import { MealSection, groupDayEntries } from "@/components/meal-day";
+import {
+  PlannerEditingProvider,
+  PlannerEditToggle,
+} from "@/components/planner-editing";
+import { PlannerDayAddButton } from "@/components/planner-day-add-button";
 import { getMetaForEntries } from "@/lib/meal-plan-meta";
-
-const MEAL_TYPE_LABELS: Record<string, string> = {
-  breakfast: "Breakfast",
-  lunch: "Lunch",
-  dinner: "Dinner",
-  side: "Side",
-  dessert: "Dessert",
-  snack: "Snack",
-  drink: "Drink",
-};
-
-const MEAL_TYPE_ORDER = [
-  "breakfast",
-  "lunch",
-  "dinner",
-  "side",
-  "dessert",
-  "snack",
-  "drink",
-];
 
 function formatDateLabel(dateStr: string): string {
   const d = new Date(dateStr + "T00:00:00");
@@ -84,14 +70,6 @@ export default async function HomePage() {
       mealsByDate[entry.date].push(entry);
     }
   }
-  // Sort each day's entries
-  for (const date of Object.keys(mealsByDate)) {
-    mealsByDate[date].sort(
-      (a, b) =>
-        MEAL_TYPE_ORDER.indexOf(a.entryType) -
-        MEAL_TYPE_ORDER.indexOf(b.entryType)
-    );
-  }
 
   // Fetch first shopping list details if available for a quick summary
   let activeListItems: ShoppingListItem[] = [];
@@ -119,6 +97,7 @@ export default async function HomePage() {
   const greeting = getGreeting();
 
   return (
+    <PlannerEditingProvider>
     <main
       className={css({
         maxW: "900px",
@@ -141,15 +120,26 @@ export default async function HomePage() {
       >
         {greeting}
       </h1>
-      <p
+      <div
         className={css({
-          fontSize: "15px",
-          color: "neutral.500",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
           mb: "32px",
+          gap: "12px",
+          flexWrap: "wrap",
         })}
       >
-        {formatDateLabel(dates.today)}
-      </p>
+        <p
+          className={css({
+            fontSize: "15px",
+            color: "neutral.500",
+          })}
+        >
+          {formatDateLabel(dates.today)}
+        </p>
+        <PlannerEditToggle />
+      </div>
 
       {/* Meal plan section */}
       <div
@@ -221,7 +211,14 @@ export default async function HomePage() {
                 </Link>
               </div>
 
-              <div className={css({ p: "12px" })}>
+              <div
+                className={css({
+                  p: "12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "12px",
+                })}
+              >
                 {dayMeals.length === 0 ? (
                   <p
                     className={css({
@@ -235,118 +232,48 @@ export default async function HomePage() {
                     No meals planned
                   </p>
                 ) : (
-                  <div
-                    className={css({
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "6px",
-                    })}
-                  >
-                    {dayMeals.map((entry) => {
-                      const hasRecipe = entry.recipe && entry.recipeId;
-                      const name =
-                        entry.recipe?.name || entry.title || "Untitled";
-                      const typeLabel =
-                        MEAL_TYPE_LABELS[entry.entryType] || entry.entryType;
-                      const servings = metaMap.get(String(entry.id))?.servings ?? null;
-                      const recipeHref = hasRecipe
-                        ? `/recipes/${entry.recipe!.slug}${servings ? `?servings=${servings}` : ""}`
-                        : null;
-                      return (
-                        <div
-                          key={entry.id}
-                          className={css({
-                            display: "flex",
-                            gap: "10px",
-                            alignItems: "center",
-                            p: "8px",
-                            borderRadius: "10px",
-                            bg: "neutral.50",
-                            _hover: { bg: "neutral.100" },
-                            transition: "background 0.15s",
-                          })}
-                        >
-                          <div
-                            className={css({
-                              w: "44px",
-                              h: "44px",
-                              borderRadius: "8px",
-                              overflow: "hidden",
-                              flexShrink: 0,
-                              position: "relative",
-                              bg: "neutral.100",
-                            })}
-                          >
-                            {hasRecipe && entry.recipe?.image ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={getRecipeImageUrl(entry.recipeId!)}
-                                alt=""
-                                className={css({
-                                  w: "100%",
-                                  h: "100%",
-                                  objectFit: "cover",
-                                })}
-                              />
-                            ) : (
-                              <RecipePlaceholder name={name} />
-                            )}
-                          </div>
-                          <div className={css({ flex: 1, minW: 0 })}>
-                            <div
-                              className={css({
-                                fontSize: "10px",
-                                fontWeight: "600",
-                                textTransform: "uppercase",
-                                letterSpacing: "0.04em",
-                                color: "brand.500",
-                                mb: "2px",
-                              })}
-                            >
-                              {typeLabel}
-                            </div>
-                            {recipeHref ? (
-                              <Link
-                                href={recipeHref}
-                                className={css({
-                                  fontSize: "14px",
-                                  fontWeight: "500",
-                                  color: "neutral.700",
-                                  _hover: { color: "brand.600" },
-                                  display: "block",
-                                  lineClamp: 1,
-                                })}
-                              >
-                                {name}
-                              </Link>
-                            ) : (
-                              <span
-                                className={css({
-                                  fontSize: "14px",
-                                  fontWeight: "500",
-                                  color: "neutral.700",
-                                })}
-                              >
-                                {name}
-                              </span>
-                            )}
-                            {servings && (
-                              <div
-                                className={css({
-                                  fontSize: "11px",
-                                  color: "neutral.400",
-                                  mt: "2px",
-                                })}
-                              >
-                                serves {Number.isInteger(servings) ? servings : servings.toFixed(1)}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  (() => {
+                    const { sections, orphanSides } = groupDayEntries(
+                      dayMeals,
+                      metaMap
+                    );
+                    return (
+                      <>
+                        {sections.map((section) => (
+                          <MealSection
+                            key={section.type}
+                            section={section}
+                            metaMap={metaMap}
+                            date={date}
+                          />
+                        ))}
+                        {orphanSides.length > 0 && (
+                          <MealSection
+                            section={{
+                              type: "side",
+                              entries: orphanSides.map((s) => ({
+                                main: s,
+                                sides: [],
+                              })),
+                            }}
+                            metaMap={metaMap}
+                            date={date}
+                          />
+                        )}
+                      </>
+                    );
+                  })()
                 )}
+                <PlannerDayAddButton
+                  date={date}
+                  parentOptions={dayMeals
+                    .filter((e) => e.entryType !== "side")
+                    .map((e) => ({
+                      id: e.id,
+                      entryType: e.entryType,
+                      label: e.recipe?.name || e.title || "Untitled",
+                    }))}
+                />
               </div>
             </section>
           );
@@ -596,6 +523,7 @@ export default async function HomePage() {
         </div>
       </section>
     </main>
+    </PlannerEditingProvider>
   );
 }
 

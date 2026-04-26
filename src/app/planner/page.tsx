@@ -1,63 +1,16 @@
 import Link from "next/link";
 import { css } from "styled-system/css";
-import {
-  getMealPlans,
-  getRecipeImageUrl,
-  getShoppingLists,
-} from "@/lib/mealie";
+import { getMealPlans, getShoppingLists } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { getWeekRange } from "@/lib/dates";
-import { MealPlanEntry } from "@/lib/types";
-import { AddMealButton } from "@/components/add-meal-form";
-import { DeleteMealButton } from "@/components/delete-meal-button";
 import { AddMealsToListButton } from "@/components/add-meals-to-list";
-import { RecipePlaceholder } from "@/components/recipe-placeholder";
-import { SunGauge } from "@/components/sun-gauge";
-import { ServingsEditor } from "@/components/servings-editor";
+import { MealSection, groupDayEntries } from "@/components/meal-day";
+import {
+  PlannerEditingProvider,
+  PlannerEditToggle,
+} from "@/components/planner-editing";
+import { PlannerDayAddButton } from "@/components/planner-day-add-button";
 import { getMetaForEntries } from "@/lib/meal-plan-meta";
-import type { MealPlanEntryMeta } from "@/lib/db/schema";
-
-// Meal types that get their own section header. "side" is intentionally omitted
-// — sides render nested under their parent main meal, unless orphaned.
-const MAIN_SECTION_ORDER = [
-  "breakfast",
-  "lunch",
-  "dinner",
-  "dessert",
-  "snack",
-  "drink",
-];
-
-const SECTION_LABELS: Record<string, string> = {
-  breakfast: "Breakfast",
-  lunch: "Lunch",
-  dinner: "Dinner",
-  dessert: "Dessert",
-  snack: "Snack",
-  drink: "Drink",
-  side: "Side",
-};
-
-// Day-remaining gauge fraction for each meal section. null = no gauge.
-const SECTION_GAUGE: Record<string, number | null> = {
-  breakfast: 0.75,
-  lunch: 0.5,
-  dinner: 0.25,
-  dessert: null,
-  snack: null,
-  drink: null,
-  side: null,
-};
-
-type MealWithSides = {
-  main: MealPlanEntry;
-  sides: MealPlanEntry[];
-};
-
-type DaySection = {
-  type: string;
-  entries: MealWithSides[];
-};
 
 export default async function PlannerPage({
   searchParams,
@@ -88,7 +41,7 @@ export default async function PlannerPage({
     }
   }
 
-  const entriesByDate = new Map<string, MealPlanEntry[]>();
+  const entriesByDate = new Map<string, typeof entries>();
   for (const entry of entries) {
     const existing = entriesByDate.get(entry.date) || [];
     existing.push(entry);
@@ -98,6 +51,7 @@ export default async function PlannerPage({
   const today = new Date().toISOString().split("T")[0];
 
   return (
+    <PlannerEditingProvider>
     <main
       className={css({
         maxW: "1200px",
@@ -129,6 +83,7 @@ export default async function PlannerPage({
           Meal Planner
         </h1>
         <div className={css({ display: "flex", gap: "8px", flexWrap: "wrap" })}>
+          <PlannerEditToggle />
           <AddMealsToListButton
             recipes={weekRecipes}
             shoppingLists={shoppingLists.map((l) => ({ id: l.id, name: l.name }))}
@@ -249,6 +204,7 @@ export default async function PlannerPage({
                     key={section.type}
                     section={section}
                     metaMap={metaMap}
+                    date={day.date}
                   />
                 ))}
                 {orphanSides.length > 0 && (
@@ -261,240 +217,20 @@ export default async function PlannerPage({
                       })),
                     }}
                     metaMap={metaMap}
+                    date={day.date}
                   />
                 )}
-                <AddMealButton date={day.date} parentOptions={parentOptions} />
+                <PlannerDayAddButton
+                  date={day.date}
+                  parentOptions={parentOptions}
+                />
               </div>
             </div>
           );
         })}
       </div>
     </main>
-  );
-}
-
-// ---------- grouping ----------
-
-function groupDayEntries(
-  dayEntries: MealPlanEntry[],
-  metaMap: Map<string, MealPlanEntryMeta>
-): { sections: DaySection[]; orphanSides: MealPlanEntry[] } {
-  const mains = dayEntries.filter((e) => e.entryType !== "side");
-  const sides = dayEntries.filter((e) => e.entryType === "side");
-
-  const mainIdSet = new Set(mains.map((m) => String(m.id)));
-  const sidesByParent = new Map<string, MealPlanEntry[]>();
-  const orphanSides: MealPlanEntry[] = [];
-
-  for (const side of sides) {
-    const meta = metaMap.get(String(side.id));
-    const parentId = meta?.parentEntryId;
-    if (parentId && mainIdSet.has(parentId)) {
-      const list = sidesByParent.get(parentId) || [];
-      list.push(side);
-      sidesByParent.set(parentId, list);
-    } else {
-      orphanSides.push(side);
-    }
-  }
-
-  const sections: DaySection[] = MAIN_SECTION_ORDER
-    .map<DaySection>((type) => ({
-      type,
-      entries: mains
-        .filter((m) => m.entryType === type)
-        .map<MealWithSides>((main) => ({
-          main,
-          sides: sidesByParent.get(String(main.id)) || [],
-        })),
-    }))
-    .filter((s) => s.entries.length > 0);
-
-  return { sections, orphanSides };
-}
-
-// ---------- components ----------
-
-function MealSection({
-  section,
-  metaMap,
-}: {
-  section: DaySection;
-  metaMap: Map<string, MealPlanEntryMeta>;
-}) {
-  const label = SECTION_LABELS[section.type] || section.type;
-  const gauge = SECTION_GAUGE[section.type];
-
-  return (
-    <div className={css({ display: "flex", flexDirection: "column", gap: "6px" })}>
-      <div
-        className={css({
-          display: "flex",
-          alignItems: "center",
-          gap: "6px",
-          px: "4px",
-          fontSize: "11px",
-          fontWeight: "600",
-          textTransform: "uppercase",
-          letterSpacing: "0.05em",
-          color: "neutral.400",
-        })}
-      >
-        {gauge !== null && gauge !== undefined && (
-          <SunGauge fraction={gauge} size={14} />
-        )}
-        <span>{label}</span>
-      </div>
-
-      <div className={css({ display: "flex", flexDirection: "column", gap: "4px" })}>
-        {section.entries.map(({ main, sides }) => (
-          <div
-            key={main.id}
-            className={css({ display: "flex", flexDirection: "column", gap: "4px" })}
-          >
-            <MealEntry entry={main} metaMap={metaMap} />
-            {sides.map((side) => (
-              <MealEntry
-                key={side.id}
-                entry={side}
-                metaMap={metaMap}
-                isNestedSide
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function MealEntry({
-  entry,
-  metaMap,
-  isNestedSide = false,
-}: {
-  entry: MealPlanEntry;
-  metaMap: Map<string, MealPlanEntryMeta>;
-  isNestedSide?: boolean;
-}) {
-  const hasRecipe = entry.recipe && entry.recipeId;
-  const name = entry.recipe?.name || entry.title || "Untitled";
-  const meta = metaMap.get(String(entry.id));
-  const servings = meta?.servings ?? null;
-
-  const href = hasRecipe
-    ? `/recipes/${entry.recipe!.slug}${servings ? `?servings=${servings}` : ""}`
-    : null;
-
-  const inner = (
-    <div
-      className={css({
-        display: "flex",
-        gap: "8px",
-        alignItems: "center",
-        flex: 1,
-        minW: 0,
-      })}
-    >
-      <div
-        className={css({
-          w: "36px",
-          h: "36px",
-          borderRadius: "6px",
-          overflow: "hidden",
-          flexShrink: 0,
-          position: "relative",
-          bg: "neutral.100",
-        })}
-      >
-        {hasRecipe && entry.recipe?.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={getRecipeImageUrl(entry.recipeId!)}
-            alt=""
-            className={css({
-              w: "100%",
-              h: "100%",
-              objectFit: "cover",
-            })}
-          />
-        ) : (
-          <RecipePlaceholder name={name} />
-        )}
-      </div>
-      <div className={css({ minW: 0, flex: 1 })}>
-        <div
-          className={css({
-            fontSize: "12px",
-            fontWeight: "500",
-            color: "neutral.700",
-            lineClamp: 2,
-          })}
-        >
-          {name}
-        </div>
-        <div
-          className={css({
-            display: "flex",
-            alignItems: "center",
-            gap: "4px",
-            mt: "2px",
-            fontSize: "10px",
-            color: "neutral.400",
-          })}
-        >
-          <ServingsEditor
-            entryId={entry.id}
-            initial={servings}
-            parentEntryId={meta?.parentEntryId ?? null}
-          />
-          {entry.entryType === "side" && (
-            <span
-              className={css({
-                display: "inline-flex",
-                alignItems: "center",
-                px: "4px",
-                py: "0",
-                fontSize: "9px",
-                fontWeight: "600",
-                textTransform: "uppercase",
-                letterSpacing: "0.04em",
-                color: "brand.600",
-                bg: "brand.50",
-                borderRadius: "3px",
-              })}
-            >
-              Side
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-
-  return (
-    <div
-      className={css({
-        display: "flex",
-        alignItems: "center",
-        gap: "4px",
-        p: "6px",
-        pl: isNestedSide ? "16px" : "6px",
-        borderRadius: "8px",
-        bg: "neutral.50",
-        _hover: { bg: "neutral.100" },
-        transition: "background 0.15s ease",
-      })}
-    >
-      {href ? (
-        <Link href={href} className={css({ flex: 1, minW: 0 })}>
-          {inner}
-        </Link>
-      ) : (
-        inner
-      )}
-      <DeleteMealButton entryId={entry.id} />
-    </div>
+    </PlannerEditingProvider>
   );
 }
 

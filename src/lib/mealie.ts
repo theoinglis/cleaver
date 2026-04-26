@@ -327,6 +327,18 @@ export async function deleteMealPlanEntry(id: number): Promise<void> {
   if (!res.ok) throw new Error(`Failed to delete meal plan entry: ${res.status}`);
 }
 
+/**
+ * Move/update a meal plan entry. Used by drag-and-drop in the planner edit
+ * mode to change `date` and/or `entryType` (e.g. lunch -> dinner).
+ */
+export async function updateMealPlanEntry(
+  id: number,
+  patch: { date?: string; entryType?: string }
+): Promise<void> {
+  const res = await mealiePatch(`/api/households/mealplans/${id}`, patch);
+  if (!res.ok) throw new Error(`Failed to update meal plan entry: ${res.status}`);
+}
+
 export async function searchRecipes(
   query: string
 ): Promise<PaginatedResponse<RecipeSummary[]>> {
