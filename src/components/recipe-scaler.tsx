@@ -126,28 +126,61 @@ export function RecipeScaler({
     [ingredients, scale]
   );
 
+  const anyExpandable = scaled.some(
+    (p) => p.hasStructuredDisplay && p.originalText.trim().length > 0
+  );
+
   return (
     <section>
+      {/* Title row: heading + inline "Show originals" link, with the servings
+          stepper pushed to the right. */}
       <div
         className={css({
           display: "flex",
-          alignItems: "center",
+          alignItems: "flex-end",
           justifyContent: "space-between",
-          mb: "16px",
+          mb: "4px",
           flexWrap: "wrap",
-          gap: "8px",
+          gap: "12px",
         })}
       >
-        <h2
+        <div
           className={css({
-            fontSize: "20px",
-            fontWeight: "700",
-            color: "neutral.900",
-            letterSpacing: "-0.01em",
+            display: "flex",
+            alignItems: "baseline",
+            gap: "12px",
+            flexWrap: "wrap",
           })}
         >
-          Ingredients
-        </h2>
+          <h2
+            className={css({
+              fontSize: "20px",
+              fontWeight: "700",
+              color: "neutral.900",
+              letterSpacing: "-0.01em",
+            })}
+          >
+            Ingredients
+          </h2>
+          {anyExpandable && (
+            <button
+              type="button"
+              onClick={() => setShowAllOriginals((v) => !v)}
+              className={css({
+                fontSize: "12px",
+                color: "neutral.400",
+                bg: "transparent",
+                border: "none",
+                cursor: "pointer",
+                fontWeight: "500",
+                p: 0,
+                _hover: { color: "neutral.600" },
+              })}
+            >
+              {showAllOriginals ? "Hide originals" : "Show originals"}
+            </button>
+          )}
+        </div>
 
         {baseServings > 0 && (
           <div
@@ -192,44 +225,21 @@ export function RecipeScaler({
         )}
       </div>
 
+      {/* Scale indicator (only when scaled) */}
       <div
         className={css({
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "8px",
-          mb: "8px",
-          minH: "20px",
+          fontSize: "11px",
+          color: "brand.500",
+          fontWeight: "500",
+          mb: "10px",
+          minH: "16px",
         })}
       >
-        <span
-          className={css({
-            fontSize: "12px",
-            color: "brand.500",
-            fontWeight: "500",
-          })}
-        >
-          {scale !== 1 && (
-            <>
-              Scaled {scale > 1 ? "up" : "down"} from {baseServings} ({scale.toFixed(1)}×)
-            </>
-          )}
-        </span>
-        <button
-          type="button"
-          onClick={() => setShowAllOriginals((v) => !v)}
-          className={css({
-            fontSize: "11px",
-            color: "neutral.500",
-            bg: "transparent",
-            border: "none",
-            cursor: "pointer",
-            fontWeight: "500",
-            _hover: { color: "neutral.700" },
-          })}
-        >
-          {showAllOriginals ? "Hide originals" : "Show originals"}
-        </button>
+        {scale !== 1 && (
+          <>
+            Scaled {scale > 1 ? "up" : "down"} from {baseServings} ({scale.toFixed(1)}×)
+          </>
+        )}
       </div>
 
       <ul
@@ -237,6 +247,11 @@ export function RecipeScaler({
           listStyle: "none",
           display: "flex",
           flexDirection: "column",
+          bg: "white",
+          borderRadius: "10px",
+          border: "1px solid",
+          borderColor: "neutral.100",
+          overflow: "hidden",
         })}
       >
         {scaled.map((parts, i) => {
@@ -277,23 +292,21 @@ export function RecipeScaler({
                   flexDirection: "column",
                   alignItems: "stretch",
                   gap: "0",
-                  py: "10px",
+                  py: "11px",
+                  px: "14px",
                   bg: "transparent",
                   border: "none",
                   textAlign: "left",
                   cursor: hasOriginal ? "pointer" : "default",
                   _hover: hasOriginal ? { bg: "neutral.50" } : {},
                   transition: "background 0.12s ease",
-                  px: "4px",
-                  mx: "-4px",
-                  borderRadius: "4px",
                   minW: 0,
                 })}
               >
                 <div
                   className={css({
                     display: "flex",
-                    alignItems: "flex-start",
+                    alignItems: "baseline",
                     gap: "12px",
                   })}
                 >
@@ -302,8 +315,8 @@ export function RecipeScaler({
                       flex: 1,
                       minW: 0,
                       fontSize: "15px",
-                      color: "neutral.700",
-                      lineHeight: "1.4",
+                      color: "neutral.800",
+                      lineHeight: "1.45",
                     })}
                   >
                     <span className={css({ fontWeight: "500" })}>
@@ -315,7 +328,7 @@ export function RecipeScaler({
                           ml: "6px",
                           fontSize: "13px",
                           color: "neutral.400",
-                          fontStyle: "italic",
+                          fontWeight: "400",
                         })}
                       >
                         {parts.note}
@@ -326,24 +339,44 @@ export function RecipeScaler({
                     <span
                       className={css({
                         flexShrink: 0,
-                        fontSize: "14px",
+                        fontSize: "13px",
                         fontWeight: "600",
-                        color: "neutral.800",
+                        color: "neutral.500",
                         fontVariantNumeric: "tabular-nums",
+                        letterSpacing: "0.01em",
                       })}
                     >
                       {parts.quantityText}
                     </span>
                   )}
+                  <span
+                    className={css({
+                      flexShrink: 0,
+                      w: "16px",
+                      h: "16px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "neutral.300",
+                      transition: "transform 0.18s ease, color 0.12s",
+                      visibility: hasOriginal ? "visible" : "hidden",
+                    })}
+                    style={{
+                      transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+                    }}
+                  >
+                    <ChevronIcon />
+                  </span>
                 </div>
                 {isOpen && hasOriginal && (
                   <div
                     className={css({
-                      mt: "4px",
+                      mt: "6px",
+                      pl: "2px",
                       fontSize: "12px",
                       color: "neutral.400",
                       fontStyle: "italic",
-                      lineHeight: "1.4",
+                      lineHeight: "1.5",
                     })}
                   >
                     {parts.originalText}
@@ -362,7 +395,7 @@ export function RecipeScaler({
                   className={css({
                     flexShrink: 0,
                     alignSelf: "center",
-                    ml: "8px",
+                    mr: "10px",
                     w: "26px",
                     h: "26px",
                     display: "flex",
@@ -441,6 +474,24 @@ export function RecipeScaler({
         </form>
       )}
     </section>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
   );
 }
 
