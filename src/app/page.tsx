@@ -17,7 +17,14 @@ import {
   PlannerEditToggle,
 } from "@/components/planner-editing";
 import { PlannerDayAddButton } from "@/components/planner-day-add-button";
+import { HomeShoppingSummary } from "@/components/home-shopping-summary";
 import { getMetaForEntries } from "@/lib/meal-plan-meta";
+import {
+  enrichItems,
+  mergeItems,
+  groupByCategory,
+  CATEGORY_COLORS,
+} from "@/lib/shopping-list";
 
 function formatDateLabel(dateStr: string): string {
   const d = new Date(dateStr + "T00:00:00");
@@ -72,16 +79,52 @@ export default async function HomePage() {
     }
   }
 
-  // Fetch first shopping list details if available for a quick summary
+  // Fetch first shopping list details if available for a quick summary.
+  // We run the same enrich + merge pipeline as the shopping detail page so
+  // both surfaces show consistent "tomato — 3" structured rows rather than
+  // the raw "3 tomatoes from Pasta Sauce" text.
   let activeListItems: ShoppingListItem[] = [];
   let activeListName = "";
   let activeListId = "";
+  let summaryItems: { id: string; display: string; color: string }[] = [];
   if (shoppingLists.length > 0) {
     try {
       const list = await getShoppingList(shoppingLists[0].id);
       activeListItems = list.listItems || [];
       activeListName = list.name;
       activeListId = list.id;
+
+      const recipeLookup = new Map<string, { name: string; slug: string }>();
+      for (const ref of list.recipeReferences) {
+        if (ref.recipe) {
+          recipeLookup.set(ref.recipeId, {
+            name: ref.recipe.name,
+            slug: ref.recipe.slug,
+          });
+        }
+      }
+
+      const unchecked = activeListItems.filter((i) => !i.checked);
+      const enriched = await enrichItems(unchecked);
+      const merged = mergeItems(enriched, recipeLookup);
+      const grouped = groupByCategory(merged);
+
+      // Flatten in category order so the summary list groups foods of the
+      // same kind together, mirroring the detail page's visual rhythm.
+      const categoryColorById = new Map<string, string>();
+      const flat: typeof merged = [];
+      for (const g of grouped) {
+        for (const item of g.items) {
+          categoryColorById.set(item.id, g.color);
+          flat.push(item);
+        }
+      }
+
+      summaryItems = flat.map((item) => ({
+        id: item.id,
+        display: item.mergedDisplay,
+        color: categoryColorById.get(item.id) || CATEGORY_COLORS.Other,
+      }));
     } catch {
       // ignore
     }
@@ -284,36 +327,17 @@ export default async function HomePage() {
       {/* Shopping list summary */}
       {activeListItems.length > 0 && (
         <section className={css({ mb: "40px" })}>
-          <div
+          <h2
             className={css({
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
+              fontSize: "20px",
+              fontWeight: "700",
+              letterSpacing: "-0.01em",
+              color: "neutral.900",
               mb: "12px",
             })}
           >
-            <h2
-              className={css({
-                fontSize: "20px",
-                fontWeight: "700",
-                letterSpacing: "-0.01em",
-                color: "neutral.900",
-              })}
-            >
-              Shopping List
-            </h2>
-            <Link
-              href={`/shopping/${activeListId}`}
-              className={css({
-                fontSize: "13px",
-                fontWeight: "500",
-                color: "brand.500",
-                _hover: { color: "brand.700" },
-              })}
-            >
-              View all &rarr;
-            </Link>
-          </div>
+            Shopping List
+          </h2>
           <div
             className={css({
               bg: "white",
@@ -324,19 +348,24 @@ export default async function HomePage() {
               shadow: "0 1px 3px rgba(0,0,0,0.04)",
             })}
           >
-            <div
+            {/* Clickable header that takes you straight to the list */}
+            <Link
+              href={`/shopping/${activeListId}`}
               className={css({
                 display: "flex",
                 alignItems: "center",
                 gap: "12px",
                 mb: "12px",
+                textDecoration: "none",
+                _hover: { "& .list-name": { color: "brand.600" } },
               })}
             >
               <span
-                className={css({
-                  fontSize: "14px",
+                className={"list-name " + css({
+                  fontSize: "16px",
                   fontWeight: "600",
-                  color: "neutral.700",
+                  color: "neutral.900",
+                  transition: "color 0.15s",
                 })}
               >
                 {activeListName}
@@ -350,7 +379,18 @@ export default async function HomePage() {
               >
                 {uncheckedItems.length} remaining &middot; {checkedCount} done
               </span>
-            </div>
+              <span
+                aria-hidden
+                className={css({
+                  ml: "auto",
+                  color: "neutral.400",
+                  fontSize: "16px",
+                  lineHeight: 1,
+                })}
+              >
+                &rsaquo;
+              </span>
+            </Link>
             {/* Progress bar */}
             <div
               className={css({
@@ -376,53 +416,7 @@ export default async function HomePage() {
                 })}
               />
             </div>
-            {/* First few unchecked items */}
-            <ul
-              className={css({
-                listStyle: "none",
-                display: "flex",
-                flexDirection: "column",
-                gap: "4px",
-              })}
-            >
-              {uncheckedItems.slice(0, 5).map((item) => (
-                <li
-                  key={item.id}
-                  className={css({
-                    fontSize: "13px",
-                    color: "neutral.600",
-                    py: "4px",
-                    borderBottom: "1px solid",
-                    borderColor: "neutral.50",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                  })}
-                >
-                  <span
-                    className={css({
-                      w: "6px",
-                      h: "6px",
-                      borderRadius: "50%",
-                      bg: "neutral.300",
-                      flexShrink: 0,
-                    })}
-                  />
-                  {item.display || item.note || "Item"}
-                </li>
-              ))}
-              {uncheckedItems.length > 5 && (
-                <li
-                  className={css({
-                    fontSize: "12px",
-                    color: "neutral.400",
-                    pt: "4px",
-                  })}
-                >
-                  +{uncheckedItems.length - 5} more items
-                </li>
-              )}
-            </ul>
+            <HomeShoppingSummary items={summaryItems} />
           </div>
         </section>
       )}
