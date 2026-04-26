@@ -1,7 +1,8 @@
-import { parseIngredients } from "@/lib/mealie";
+import { getRecipe, parseIngredients } from "@/lib/mealie";
 import {
   ShoppingListItem,
   MergedShoppingListItem,
+  ShoppingListRecipeRef,
   ParsedIngredient,
 } from "@/lib/types";
 
@@ -587,24 +588,50 @@ function formatScale(scale: number): string {
 export function buildRawTexts(
   items: ShoppingListItem[],
   recipeLookup: Map<string, { name: string; slug: string }>
-): { text: string; recipeName?: string }[] {
+): { text: string; recipeName?: string; recipeSlug?: string }[] {
   return items.map((item) => {
     // Strip Mealie's pre-baked multiplier prefix so "200 100g feta, cubed"
     // becomes "100g feta, cubed", then prefix it ourselves with the
     // recipe's recipeScale ("2× 100g feta, cubed") which is what makes
     // it readable.
-    const cleaned = stripLeadingMultiplier(
-      item.display || item.note,
-      item.quantity
-    );
+    const original = item.display || item.note;
+    const cleaned = stripLeadingMultiplier(original, item.quantity);
     const ref = item.recipeReferences?.[0];
-    const scale = ref?.recipeScale;
-    const text =
-      scale && scale > 0
-        ? `${formatScale(scale)}× ${cleaned}`
-        : cleaned;
-    const recipeName = ref ? recipeLookup.get(ref.recipeId)?.name : undefined;
-    return { text, recipeName };
+
+    // Pick the scale prefix:
+    //  1. Use Mealie's recipeScale when it's set (cleanest case — happens
+    //     for items still linked to a recipe, like the whole-milk row).
+    //  2. Fall back: derive the implicit scale by dividing item.quantity
+    //     by the per-unit number we can find in the cleaned text. We
+    //     restrict the per-unit match to numbers followed by whitespace or
+    //     a unit token (g, ml, kg, …) so we don't accidentally pick up
+    //     numbers embedded in food names like "5-spice powder". If the
+    //     two numbers match, scale is 1× and we hide the prefix.
+    let prefix: string | null = null;
+    if (ref?.recipeScale && ref.recipeScale > 0) {
+      prefix = formatScale(ref.recipeScale);
+    } else if (item.quantity && item.quantity > 0) {
+      const m = cleaned.match(
+        /(\d+(?:\.\d+)?)(?=\s|g\b|gr\b|kg\b|ml\b|cl\b|dl\b|l\b|oz\b|lb\b|cup|tsp|tbsp|gram|liter|litre|ounce|pound|pint|quart|teaspoon|tablespoon)/i
+      );
+      if (m) {
+        const perUnit = parseFloat(m[1]);
+        if (
+          perUnit > 0 &&
+          Math.abs(perUnit - item.quantity) > 0.001
+        ) {
+          prefix = formatScale(item.quantity / perUnit);
+        }
+      }
+    }
+
+    const text = prefix ? `${prefix}× ${cleaned}` : cleaned;
+    const recipeInfo = ref ? recipeLookup.get(ref.recipeId) : undefined;
+    return {
+      text,
+      recipeName: recipeInfo?.name,
+      recipeSlug: recipeInfo?.slug,
+    };
   });
 }
 

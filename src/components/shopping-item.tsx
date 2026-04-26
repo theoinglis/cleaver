@@ -36,7 +36,7 @@ export function ShoppingItem({
   quantityDisplay?: string;
   quantity?: number;
   unitName?: string;
-  rawTexts?: { text: string; recipeName?: string }[];
+  rawTexts?: { text: string; recipeName?: string; recipeSlug?: string }[];
   checked: boolean;
   recipes?: { recipeId: string; name: string; slug: string }[];
 }) {
@@ -68,13 +68,10 @@ export function ShoppingItem({
   const displayName = foodName || display;
   const hasQuantity = typeof quantity === "number" && quantity > 0;
 
-  function handleToggle(e: React.MouseEvent) {
-    if (
-      (e.target as HTMLElement).closest(
-        "a, [data-expand], [data-edit], [data-delete], [data-qty], input, button"
-      )
-    )
-      return;
+  // Tap the checkbox to tick/untick. Stop propagation so the row's
+  // expand handler doesn't also fire.
+  function handleCheck(e: React.MouseEvent) {
+    e.stopPropagation();
     const next = !checked;
     startTransition(async () => {
       setCheckedOptimistic(next);
@@ -97,6 +94,19 @@ export function ShoppingItem({
         }
       }
     });
+  }
+
+  // Tap anywhere else on the row → expand/collapse the detail. The
+  // checkbox + per-control buttons each have their own click handlers
+  // (with stopPropagation) so they don't fall through here.
+  function handleRowClick(e: React.MouseEvent) {
+    if (
+      (e.target as HTMLElement).closest(
+        "a, [data-checkbox], [data-edit], [data-delete], [data-qty], input, button"
+      )
+    )
+      return;
+    if (showExpand) setExpanded(!expanded);
   }
 
   function handleSaveEdit() {
@@ -211,7 +221,7 @@ export function ShoppingItem({
       })}
     >
       <div
-        onClick={handleToggle}
+        onClick={handleRowClick}
         className={css({
           display: "flex",
           alignItems: "center",
@@ -220,13 +230,19 @@ export function ShoppingItem({
           textAlign: "left",
           py: "12px",
           px: "4px",
-          cursor: "pointer",
+          cursor: showExpand ? "pointer" : "default",
           opacity: isPending ? 0.5 : 1,
           transition: "opacity 0.15s ease",
         })}
       >
-        {/* Checkbox */}
+        {/* Checkbox — its own click target so the row click can be reserved
+            for expand/collapse. */}
         <div
+          data-checkbox
+          onClick={handleCheck}
+          role="checkbox"
+          aria-checked={checked}
+          tabIndex={0}
           className={css({
             w: "22px",
             h: "22px",
@@ -238,6 +254,7 @@ export function ShoppingItem({
             alignItems: "center",
             justifyContent: "center",
             flexShrink: 0,
+            cursor: "pointer",
             transition: "all 0.15s ease",
           })}
         >
@@ -571,7 +588,11 @@ export function ShoppingItem({
             gap: "6px",
           })}
         >
-          {/* Raw ingredient texts */}
+          {/* Raw ingredient texts. Each row is a flex container that wraps
+              when both children don't fit, and each child is allowed to
+              shrink + ellipsis individually if it's still too wide for its
+              own line. The recipe name doubles as the recipe link, so we
+              don't render a separate link below. */}
           {hasRawTexts &&
             rawTexts.map((rt, i) => (
               <div
@@ -579,66 +600,71 @@ export function ShoppingItem({
                 className={css({
                   display: "flex",
                   alignItems: "baseline",
-                  gap: "8px",
+                  flexWrap: "wrap",
+                  columnGap: "8px",
+                  rowGap: "2px",
                   fontSize: "13px",
+                  minW: 0,
                 })}
               >
                 <span
                   className={css({
                     color: "neutral.500",
                     fontStyle: "italic",
+                    minW: 0,
+                    maxW: "100%",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    // Italic glyphs lean past their box on the right
+                    // edge — give them a hair of room so the trailing
+                    // letters don't get clipped by overflow:hidden.
+                    pr: "4px",
                   })}
+                  title={rt.text}
                 >
                   {rt.text}
                 </span>
                 {rt.recipeName && (
                   <span
                     className={css({
-                      color: "neutral.400",
                       fontSize: "11px",
                       fontStyle: "italic",
-                      flexShrink: 0,
+                      color: "neutral.400",
+                      minW: 0,
+                      maxW: "100%",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      // Italic right-edge clip mitigation.
+                      pr: "8px",
                     })}
+                    title={rt.recipeName}
                   >
-                    — {rt.recipeName}
+                    {/* Em-dash kept outside the Link so its underline
+                        doesn't pick up the dash + space on hover. */}
+                    <span aria-hidden>— </span>
+                    {rt.recipeSlug ? (
+                      <Link
+                        href={`/recipes/${rt.recipeSlug}`}
+                        className={css({
+                          color: "brand.600",
+                          fontWeight: "500",
+                          _hover: {
+                            color: "brand.700",
+                            textDecoration: "underline",
+                          },
+                          transition: "color 0.1s",
+                        })}
+                      >
+                        {rt.recipeName}
+                      </Link>
+                    ) : (
+                      rt.recipeName
+                    )}
                   </span>
                 )}
               </div>
-            ))}
-
-          {/* Recipe links */}
-          {hasRecipes &&
-            recipes.map((r) => (
-              <Link
-                key={r.recipeId}
-                href={`/recipes/${r.slug}`}
-                className={css({
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  fontSize: "13px",
-                  color: "brand.600",
-                  fontWeight: "500",
-                  py: "2px",
-                  _hover: { color: "brand.700", textDecoration: "underline" },
-                  transition: "color 0.1s",
-                })}
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                </svg>
-                {r.name}
-              </Link>
             ))}
         </div>
       )}
