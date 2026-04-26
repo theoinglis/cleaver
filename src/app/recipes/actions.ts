@@ -9,6 +9,7 @@ import {
   updateRecipeTags,
   updateRecipeCategories,
   updateRecipeIngredients,
+  updateRecipeInstructions,
   getRecipe,
   parseIngredients,
   addFavourite,
@@ -152,6 +153,48 @@ export async function deleteIngredientAction(
     (ing) => ing.referenceId !== referenceId
   );
   await updateRecipeIngredients(slug, next);
+  revalidatePath(`/recipes/${slug}`);
+}
+
+// ---------- Instructions ----------
+
+export async function addInstructionAction(slug: string, text: string) {
+  await initMealieAuth();
+  const trimmed = text.trim();
+  if (!trimmed) return;
+  const recipe = await getRecipe(slug);
+  const next = [
+    ...(recipe.recipeInstructions || []),
+    { text: trimmed, title: "" },
+  ];
+  await updateRecipeInstructions(slug, next);
+  revalidatePath(`/recipes/${slug}`);
+}
+
+export async function updateInstructionAction(
+  slug: string,
+  instructionId: string,
+  text: string
+) {
+  await initMealieAuth();
+  const recipe = await getRecipe(slug);
+  const next = (recipe.recipeInstructions || []).map((step) =>
+    step.id === instructionId ? { ...step, text } : step
+  );
+  await updateRecipeInstructions(slug, next);
+  revalidatePath(`/recipes/${slug}`);
+}
+
+export async function deleteInstructionAction(
+  slug: string,
+  instructionId: string
+) {
+  await initMealieAuth();
+  const recipe = await getRecipe(slug);
+  const next = (recipe.recipeInstructions || []).filter(
+    (step) => step.id !== instructionId
+  );
+  await updateRecipeInstructions(slug, next);
   revalidatePath(`/recipes/${slug}`);
 }
 

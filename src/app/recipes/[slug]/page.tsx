@@ -21,6 +21,11 @@ import { EditableStarRating } from "@/components/editable-star-rating";
 import { RecipeTagEditor } from "@/components/recipe-tag-editor";
 import { FavouriteButton } from "@/components/favourite-button";
 import { RecipeScaler } from "@/components/recipe-scaler";
+import { InstructionsEditor } from "@/components/instructions-editor";
+import {
+  RecipeEditingProvider,
+  RecipeEditToggle,
+} from "@/components/recipe-editing";
 import { RecipePlaceholder } from "@/components/recipe-placeholder";
 import { ImageSearchButton } from "@/components/image-search-button";
 import { RecipeComments } from "@/components/recipe-comments";
@@ -151,6 +156,7 @@ export default async function RecipePage({
   ];
 
   return (
+    <RecipeEditingProvider>
     <main>
       <WakeLock />
       {/* Hero */}
@@ -249,6 +255,7 @@ export default async function RecipePage({
                   _hover: { color: "white" },
                 })}
               />
+              <RecipeEditToggle size={22} />
               {!hasImage && (
                 <ImageSearchButton
                   slug={recipe.slug}
@@ -388,81 +395,11 @@ export default async function RecipePage({
           )}
 
           {/* Instructions */}
-          {hasInstructions && (
-            <section>
-              <h2
-                className={css({
-                  fontSize: "20px",
-                  fontWeight: "700",
-                  color: "neutral.900",
-                  mb: "20px",
-                  letterSpacing: "-0.01em",
-                })}
-              >
-                Instructions
-              </h2>
-              <ol
-                className={css({
-                  listStyle: "none",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "24px",
-                })}
-              >
-                {recipe.recipeInstructions.map((step, i) => (
-                  <li
-                    key={step.id || i}
-                    className={css({
-                      display: "flex",
-                      gap: "16px",
-                    })}
-                  >
-                    <div
-                      className={css({
-                        flexShrink: 0,
-                        w: "32px",
-                        h: "32px",
-                        borderRadius: "50%",
-                        bg: "brand.500",
-                        color: "white",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: "14px",
-                        fontWeight: "700",
-                        mt: "2px",
-                      })}
-                    >
-                      {i + 1}
-                    </div>
-                    <div className={css({ flex: 1, minW: 0 })}>
-                      {step.title && (
-                        <h3
-                          className={css({
-                            fontSize: "16px",
-                            fontWeight: "600",
-                            color: "neutral.800",
-                            mb: "6px",
-                          })}
-                        >
-                          {step.title}
-                        </h3>
-                      )}
-                      <p
-                        className={css({
-                          fontSize: "15px",
-                          lineHeight: "1.7",
-                          color: "neutral.600",
-                        })}
-                      >
-                        {step.text}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+          <InstructionsEditor
+            slug={recipe.slug}
+            instructions={recipe.recipeInstructions || []}
+          />
+
 
           {/* No content fallback */}
           {!hasIngredients && !hasInstructions && (
@@ -519,6 +456,7 @@ export default async function RecipePage({
       </div>
       </ViewTransition>
     </main>
+    </RecipeEditingProvider>
   );
 }
 

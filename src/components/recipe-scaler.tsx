@@ -7,6 +7,7 @@ import {
   addIngredientAction,
   deleteIngredientAction,
 } from "@/app/recipes/actions";
+import { useRecipeEditing } from "@/components/recipe-editing";
 
 function formatQuantity(qty: number): string {
   if (qty === 0) return "";
@@ -84,10 +85,10 @@ export function RecipeScaler({
   );
   const [showAllOriginals, setShowAllOriginals] = useState(false);
   const [expanded, setExpanded] = useState<Set<string | number>>(new Set());
-  const [editing, setEditing] = useState(false);
   const [newIngredient, setNewIngredient] = useState("");
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const { editing } = useRecipeEditing();
 
   function handleAdd() {
     const text = newIngredient.trim();
@@ -137,37 +138,16 @@ export function RecipeScaler({
           gap: "8px",
         })}
       >
-        <div className={css({ display: "flex", alignItems: "center", gap: "10px" })}>
-          <h2
-            className={css({
-              fontSize: "20px",
-              fontWeight: "700",
-              color: "neutral.900",
-              letterSpacing: "-0.01em",
-            })}
-          >
-            Ingredients
-          </h2>
-          <button
-            type="button"
-            onClick={() => setEditing((v) => !v)}
-            className={css({
-              fontSize: "11px",
-              fontWeight: "500",
-              color: editing ? "brand.600" : "neutral.500",
-              bg: editing ? "brand.50" : "transparent",
-              border: "1px solid",
-              borderColor: editing ? "brand.200" : "neutral.200",
-              borderRadius: "6px",
-              cursor: "pointer",
-              px: "8px",
-              py: "3px",
-              _hover: { bg: editing ? "brand.100" : "neutral.50" },
-            })}
-          >
-            {editing ? "Done" : "Edit"}
-          </button>
-        </div>
+        <h2
+          className={css({
+            fontSize: "20px",
+            fontWeight: "700",
+            color: "neutral.900",
+            letterSpacing: "-0.01em",
+          })}
+        >
+          Ingredients
+        </h2>
 
         {baseServings > 0 && (
           <div
@@ -191,7 +171,7 @@ export function RecipeScaler({
             </button>
             <span
               className={css({
-                minW: "54px",
+                minW: "36px",
                 textAlign: "center",
                 fontSize: "13px",
                 fontWeight: "600",
@@ -201,16 +181,6 @@ export function RecipeScaler({
               })}
             >
               {servings}
-              <span
-                className={css({
-                  fontSize: "11px",
-                  fontWeight: "400",
-                  color: "neutral.400",
-                  ml: "3px",
-                })}
-              >
-                srv
-              </span>
             </span>
             <button
               onClick={() => setServings(servings + 1)}
@@ -400,13 +370,13 @@ export function RecipeScaler({
                     justifyContent: "center",
                     fontSize: "16px",
                     lineHeight: 1,
-                    color: "red.500",
+                    color: "#dc2626",
                     bg: "transparent",
                     border: "1px solid",
                     borderColor: "neutral.200",
                     borderRadius: "6px",
                     cursor: "pointer",
-                    _hover: { bg: "red.50", borderColor: "red.300" },
+                    _hover: { bg: "#fef2f2", borderColor: "#fca5a5" },
                     _disabled: { opacity: 0.4, cursor: "default" },
                   })}
                 >
