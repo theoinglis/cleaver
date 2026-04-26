@@ -155,6 +155,30 @@ export const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "rib",
     "brisket",
     "venison",
+    "burger",
+    "burgers",
+    "patty",
+    "patties",
+    "meatball",
+    "salami",
+    "chorizo",
+    "prosciutto",
+    "pancetta",
+    "pepperoni",
+    "kielbasa",
+    "frankfurter",
+    "hot dog",
+    "veal",
+    "rabbit",
+    "liver",
+    "kidney",
+    "oxtail",
+    "shank",
+    "shoulder",
+    "loin",
+    "ribeye",
+    "sirloin",
+    "tenderloin",
   ],
   Fish: [
     "salmon",
@@ -198,12 +222,20 @@ export const CATEGORY_KEYWORDS: Record<string, string[]> = {
   Bakery: [
     "bread",
     "roll",
+    "rolls",
+    "bun",
+    "buns",
+    "burger bun",
+    "brioche bun",
+    "hot dog bun",
+    "slider bun",
     "baguette",
     "naan",
     "pitta",
     "pita",
     "tortilla",
     "wrap",
+    "wraps",
     "crumpet",
     "muffin",
     "croissant",
@@ -212,6 +244,17 @@ export const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "flatbread",
     "chapati",
     "roti",
+    "ciabatta",
+    "focaccia",
+    "english muffin",
+    "bagel",
+    "pretzel",
+    "scone",
+    "cake",
+    "doughnut",
+    "donut",
+    "danish",
+    "pastry",
   ],
   Pantry: [
     "chicken stock",
@@ -496,6 +539,14 @@ export function collectRecipes(
   return recipes;
 }
 
+function formatScale(scale: number): string {
+  if (Math.abs(scale - 0.5) < 0.01) return "½";
+  if (Math.abs(scale - 0.25) < 0.01) return "¼";
+  if (Math.abs(scale - 0.75) < 0.01) return "¾";
+  if (Math.abs(scale - Math.round(scale)) < 0.01) return String(Math.round(scale));
+  return scale.toFixed(1);
+}
+
 export function buildRawTexts(
   items: ShoppingListItem[],
   recipeLookup: Map<string, { name: string; slug: string }>
@@ -504,11 +555,18 @@ export function buildRawTexts(
     // Strip Mealie's "scaled multiplier" prefix here too so the expanded
     // raw line reads as the original recipe text (e.g. "100g feta, cubed")
     // rather than the duplicated "200 100g feta, cubed".
-    const text = stripLeadingMultiplier(
+    const cleaned = stripLeadingMultiplier(
       item.display || item.note,
       item.quantity
     );
     const ref = item.recipeReferences?.[0];
+    // Prefix with the recipe's scale (e.g. "2× 100g feta, cubed") so it's
+    // clear *why* the shopping quantity is what it is. Hide for plain 1×.
+    const scale = ref?.recipeScale;
+    const text =
+      scale && scale > 0 && Math.abs(scale - 1) > 0.01
+        ? `${formatScale(scale)}× ${cleaned}`
+        : cleaned;
     const recipeName = ref ? recipeLookup.get(ref.recipeId)?.name : undefined;
     return { text, recipeName };
   });
