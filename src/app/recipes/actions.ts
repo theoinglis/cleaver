@@ -10,6 +10,7 @@ import {
   updateRecipeCategories,
   updateRecipeIngredients,
   updateRecipeInstructions,
+  patchRecipe,
   getRecipe,
   parseIngredients,
   addFavourite,
@@ -153,6 +154,23 @@ export async function deleteIngredientAction(
     (ing) => ing.referenceId !== referenceId
   );
   await updateRecipeIngredients(slug, next);
+  revalidatePath(`/recipes/${slug}`);
+}
+
+// ---------- Meta (times + servings) ----------
+
+export async function updateRecipeMetaAction(
+  slug: string,
+  patch: {
+    prepTime?: string | null;
+    cookTime?: string | null;
+    totalTime?: string | null;
+    recipeServings?: number | null;
+    recipeYieldQuantity?: number | null;
+  }
+) {
+  await initMealieAuth();
+  await patchRecipe(slug, patch);
   revalidatePath(`/recipes/${slug}`);
 }
 

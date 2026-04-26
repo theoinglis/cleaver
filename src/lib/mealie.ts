@@ -444,6 +444,14 @@ export async function updateRecipeCategories(
   if (!res.ok) throw new Error(`Failed to update recipe categories: ${res.status}`);
 }
 
+export async function patchRecipe(
+  slug: string,
+  patch: Record<string, unknown>
+): Promise<void> {
+  const res = await mealiePatch(`/api/recipes/${slug}`, patch);
+  if (!res.ok) throw new Error(`Failed to patch recipe: ${res.status}`);
+}
+
 export async function updateRecipeInstructions(
   slug: string,
   instructions: ReadonlyArray<unknown>

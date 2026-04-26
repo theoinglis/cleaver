@@ -13,7 +13,6 @@ import {
 } from "@/lib/mealie";
 import { getCurrentUser } from "@/lib/auth";
 import { initMealieAuth } from "@/lib/mealie-auth";
-import { formatDuration } from "@/lib/format";
 import { Recipe, RecipeIngredient } from "@/lib/types";
 import { RecipeActions } from "@/components/recipe-actions";
 import { StarRating } from "@/components/star-rating";
@@ -22,6 +21,7 @@ import { RecipeTagEditor } from "@/components/recipe-tag-editor";
 import { FavouriteButton } from "@/components/favourite-button";
 import { RecipeScaler } from "@/components/recipe-scaler";
 import { InstructionsEditor } from "@/components/instructions-editor";
+import { RecipeMetaBar } from "@/components/recipe-meta-bar";
 import {
   RecipeEditingProvider,
   RecipeEditToggle,
@@ -152,16 +152,6 @@ export default async function RecipePage({
   );
   const hasIngredients = enrichedIngredients.length > 0;
   const hasInstructions = recipe.recipeInstructions?.length > 0;
-
-  const metaItems = [
-    { label: "Prep", value: formatDuration(recipe.prepTime) || "—" },
-    {
-      label: "Cook",
-      value: formatDuration(recipe.cookTime || recipe.performTime) || "—",
-    },
-    { label: "Total", value: formatDuration(recipe.totalTime) || "—" },
-    { label: "Servings", value: servings || "—" },
-  ];
 
   return (
     <RecipeEditingProvider>
@@ -304,47 +294,14 @@ export default async function RecipePage({
         })}
       >
         {/* Meta bar */}
-
-        <div
-            className={css({
-              display: "flex",
-              gap: "32px",
-              flexWrap: "wrap",
-              py: "20px",
-              px: "24px",
-              mb: "32px",
-              bg: "white",
-              borderRadius: "12px",
-              shadow:
-                "0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)",
-            })}
-          >
-            {metaItems.map((item) => (
-              <div key={item.label}>
-                <div
-                  className={css({
-                    fontSize: "11px",
-                    fontWeight: "600",
-                    color: "neutral.400",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                    mb: "4px",
-                  })}
-                >
-                  {item.label}
-                </div>
-                <div
-                  className={css({
-                    fontSize: "17px",
-                    fontWeight: "600",
-                    color: "neutral.800",
-                  })}
-                >
-                  {item.value}
-                </div>
-              </div>
-            ))}
-        </div>
+        <RecipeMetaBar
+          slug={recipe.slug}
+          prepTime={recipe.prepTime}
+          cookTime={recipe.cookTime || recipe.performTime}
+          totalTime={recipe.totalTime}
+          servings={numericServings}
+          servingsLabel={servings}
+        />
 
 
         {/* Actions */}
