@@ -12,6 +12,7 @@ import {
   LeafyGreen,
   Milk,
   Package,
+  Sandwich,
   ShoppingBasket,
   Snowflake,
   Sprout,
@@ -39,6 +40,7 @@ const ICONS: Record<string, LucideIcon> = {
   Pantry: Wheat,
   Frozen: Snowflake,
   Drinks: Coffee,
+  "Dips & Spreads": Sandwich,
   // Less-common / future labels — kept in the same picker so adding them
   // to LABEL_ALIASES "just works".
   Berries: Cherry,

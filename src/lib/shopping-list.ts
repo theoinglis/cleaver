@@ -272,6 +272,25 @@ export const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "rice",
     "pasta",
     "noodle",
+    "noodles",
+    "gnocchi",
+    "ravioli",
+    "tortellini",
+    "lasagne",
+    "lasagna",
+    "spaghetti",
+    "tagliatelle",
+    "fettuccine",
+    "linguine",
+    "penne",
+    "rigatoni",
+    "fusilli",
+    "macaroni",
+    "orzo",
+    "polenta",
+    "bulgur",
+    "barley",
+    "farro",
     "lentil",
     "chickpea",
     "stock",
@@ -356,6 +375,24 @@ export const CATEGORY_KEYWORDS: Record<string, string[]> = {
     "cordial",
     "sparkling",
     "soda",
+  ],
+  "Dips & Spreads": [
+    "hummus",
+    "houmous",
+    "guacamole",
+    "tzatziki",
+    "raita",
+    "baba ganoush",
+    "salsa",
+    "pesto",
+    "tapenade",
+    "aioli",
+    "harissa",
+    "chutney",
+    "relish",
+    "pickle",
+    "olives",
+    "sun-dried tomato",
   ],
 };
 
@@ -552,21 +589,16 @@ export function buildRawTexts(
   recipeLookup: Map<string, { name: string; slug: string }>
 ): { text: string; recipeName?: string }[] {
   return items.map((item) => {
-    // Strip Mealie's "scaled multiplier" prefix here too so the expanded
-    // raw line reads as the original recipe text (e.g. "100g feta, cubed")
-    // rather than the duplicated "200 100g feta, cubed".
-    const cleaned = stripLeadingMultiplier(
-      item.display || item.note,
-      item.quantity
-    );
+    const original = item.display || item.note;
     const ref = item.recipeReferences?.[0];
-    // Prefix with the recipe's scale (e.g. "2× 100g feta, cubed") so it's
-    // clear *why* the shopping quantity is what it is. Hide for plain 1×.
+    // Always prefix with the recipe's scale (e.g. "2× 100g feta, cubed")
+    // so it's clear how many of the recipe contributed this row. We show
+    // 1× too because the user explicitly wanted the prefix on every line.
     const scale = ref?.recipeScale;
     const text =
-      scale && scale > 0 && Math.abs(scale - 1) > 0.01
-        ? `${formatScale(scale)}× ${cleaned}`
-        : cleaned;
+      scale && scale > 0
+        ? `${formatScale(scale)}× ${original}`
+        : original;
     const recipeName = ref ? recipeLookup.get(ref.recipeId)?.name : undefined;
     return { text, recipeName };
   });
