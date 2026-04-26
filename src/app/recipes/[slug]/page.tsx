@@ -32,7 +32,15 @@ import { RecipeComments } from "@/components/recipe-comments";
 import { WakeLock } from "@/components/wake-lock";
 
 function getServingsDisplay(recipe: Recipe): string | null {
-  if (recipe.recipeYield) return recipe.recipeYield;
+  // The "Servings" meta label is already shown above the value, so strip a
+  // trailing "serving(s)" word from free-text yields to avoid repetition.
+  const stripServings = (s: string) =>
+    s.replace(/\s*servings?\s*$/i, "").trim();
+
+  if (recipe.recipeYield) {
+    const cleaned = stripServings(recipe.recipeYield);
+    return cleaned || recipe.recipeYield;
+  }
   if (recipe.recipeServings && recipe.recipeServings > 0)
     return String(recipe.recipeServings);
   if (recipe.recipeYieldQuantity && recipe.recipeYieldQuantity > 0)
