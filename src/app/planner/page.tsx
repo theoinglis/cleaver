@@ -4,7 +4,8 @@ import { getMealPlans, getShoppingLists } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { getWeekRange } from "@/lib/dates";
 import { AddMealsToListButton } from "@/components/add-meals-to-list";
-import { MealSection, groupDayEntries } from "@/components/meal-day";
+import { MealSection } from "@/components/meal-day";
+import { groupDayEntries } from "@/lib/meal-day";
 import {
   PlannerEditingProvider,
   PlannerEditToggle,

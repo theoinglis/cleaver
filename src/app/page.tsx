@@ -10,7 +10,8 @@ import {
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { MealPlanEntry, ShoppingListItem } from "@/lib/types";
 import { RecipePlaceholder } from "@/components/recipe-placeholder";
-import { MealSection, groupDayEntries } from "@/components/meal-day";
+import { MealSection } from "@/components/meal-day";
+import { groupDayEntries } from "@/lib/meal-day";
 import {
   PlannerEditingProvider,
   PlannerEditToggle,
