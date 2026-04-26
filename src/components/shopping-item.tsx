@@ -594,8 +594,9 @@ export function ShoppingItem({
                 {rt.recipeName && (
                   <span
                     className={css({
-                      color: "neutral.300",
+                      color: "neutral.400",
                       fontSize: "11px",
+                      fontStyle: "italic",
                       flexShrink: 0,
                     })}
                   >

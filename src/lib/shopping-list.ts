@@ -589,16 +589,20 @@ export function buildRawTexts(
   recipeLookup: Map<string, { name: string; slug: string }>
 ): { text: string; recipeName?: string }[] {
   return items.map((item) => {
-    const original = item.display || item.note;
+    // Strip Mealie's pre-baked multiplier prefix so "200 100g feta, cubed"
+    // becomes "100g feta, cubed", then prefix it ourselves with the
+    // recipe's recipeScale ("2× 100g feta, cubed") which is what makes
+    // it readable.
+    const cleaned = stripLeadingMultiplier(
+      item.display || item.note,
+      item.quantity
+    );
     const ref = item.recipeReferences?.[0];
-    // Always prefix with the recipe's scale (e.g. "2× 100g feta, cubed")
-    // so it's clear how many of the recipe contributed this row. We show
-    // 1× too because the user explicitly wanted the prefix on every line.
     const scale = ref?.recipeScale;
     const text =
       scale && scale > 0
-        ? `${formatScale(scale)}× ${original}`
-        : original;
+        ? `${formatScale(scale)}× ${cleaned}`
+        : cleaned;
     const recipeName = ref ? recipeLookup.get(ref.recipeId)?.name : undefined;
     return { text, recipeName };
   });
