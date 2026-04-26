@@ -252,6 +252,10 @@ export function RecipeScaler({
           border: "1px solid",
           borderColor: "neutral.100",
           overflow: "hidden",
+          // Reset the browser default ul padding/margin so the rows align
+          // flush to the card edges.
+          p: 0,
+          m: 0,
         })}
       >
         {scaled.map((parts, i) => {
@@ -267,7 +271,7 @@ export function RecipeScaler({
               key={key}
               className={css({
                 borderBottom: "1px solid",
-                borderColor: "neutral.100",
+                borderColor: "neutral.50",
                 _last: { borderBottom: "none" },
                 display: "flex",
                 alignItems: "stretch",
@@ -315,7 +319,7 @@ export function RecipeScaler({
                       flex: 1,
                       minW: 0,
                       fontSize: "15px",
-                      color: "neutral.800",
+                      color: "neutral.700",
                       lineHeight: "1.45",
                     })}
                   >
