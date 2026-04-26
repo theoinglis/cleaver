@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useTransition } from "react";
 import { css } from "styled-system/css";
 import { toggleFavouriteAction } from "@/app/recipes/actions";
 
@@ -15,15 +15,22 @@ export function FavouriteButton({
   size?: number;
   className?: string;
 }) {
-  const [isFav, setIsFav] = useState(initialFav);
+  // Optimistic toggle so the heart fills/unfills immediately on tap; the
+  // server action persists in the background and any failure naturally
+  // reverts when the page revalidates.
+  const [isFav, setIsFavOptimistic] = useOptimistic(
+    initialFav,
+    (_, next: boolean) => next
+  );
   const [isPending, startTransition] = useTransition();
 
   function handleClick(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
+    const wasFav = isFav;
     startTransition(async () => {
-      await toggleFavouriteAction(slug, isFav);
-      setIsFav(!isFav);
+      setIsFavOptimistic(!wasFav);
+      await toggleFavouriteAction(slug, wasFav);
     });
   }
 

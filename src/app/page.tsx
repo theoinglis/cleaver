@@ -8,15 +8,13 @@ import {
   getShoppingList,
 } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
-import { MealPlanEntry, ShoppingListItem } from "@/lib/types";
+import { ShoppingListItem } from "@/lib/types";
 import { RecipePlaceholder } from "@/components/recipe-placeholder";
-import { MealSection } from "@/components/meal-day";
-import { groupDayEntries } from "@/lib/meal-day";
+import { DayMealsBody } from "@/components/day-meals-body";
 import {
   PlannerEditingProvider,
   PlannerEditToggle,
 } from "@/components/planner-editing";
-import { PlannerDayAddButton } from "@/components/planner-day-add-button";
 import { HomeShoppingSummary } from "@/components/home-shopping-summary";
 import { getMetaForEntries } from "@/lib/meal-plan-meta";
 import {
@@ -66,18 +64,6 @@ export default async function HomePage() {
   const shoppingLists = shoppingListsRes.items;
 
   const metaMap = await getMetaForEntries(entries.map((e) => String(e.id)));
-
-  // Group meals by date
-  const mealsByDate: Record<string, MealPlanEntry[]> = {
-    [dates.yesterday]: [],
-    [dates.today]: [],
-    [dates.tomorrow]: [],
-  };
-  for (const entry of entries) {
-    if (mealsByDate[entry.date]) {
-      mealsByDate[entry.date].push(entry);
-    }
-  }
 
   // Fetch first shopping list details if available for a quick summary.
   // We run the same enrich + merge pipeline as the shopping detail page so
@@ -141,7 +127,7 @@ export default async function HomePage() {
   const greeting = getGreeting();
 
   return (
-    <PlannerEditingProvider>
+    <PlannerEditingProvider initialEntries={entries}>
     <main
       className={css({
         maxW: "900px",
@@ -195,7 +181,6 @@ export default async function HomePage() {
         })}
       >
         {dayConfigs.map(({ date, label, sublabel, highlight }) => {
-          const dayMeals = mealsByDate[date] || [];
           return (
             <section
               key={date}
@@ -263,61 +248,7 @@ export default async function HomePage() {
                   gap: "12px",
                 })}
               >
-                {dayMeals.length === 0 ? (
-                  <p
-                    className={css({
-                      fontSize: "14px",
-                      color: "neutral.400",
-                      fontStyle: "italic",
-                      py: "8px",
-                      textAlign: "center",
-                    })}
-                  >
-                    No meals planned
-                  </p>
-                ) : (
-                  (() => {
-                    const { sections, orphanSides } = groupDayEntries(
-                      dayMeals,
-                      metaMap
-                    );
-                    return (
-                      <>
-                        {sections.map((section) => (
-                          <MealSection
-                            key={section.type}
-                            section={section}
-                            metaMap={metaMap}
-                            date={date}
-                          />
-                        ))}
-                        {orphanSides.length > 0 && (
-                          <MealSection
-                            section={{
-                              type: "side",
-                              entries: orphanSides.map((s) => ({
-                                main: s,
-                                sides: [],
-                              })),
-                            }}
-                            metaMap={metaMap}
-                            date={date}
-                          />
-                        )}
-                      </>
-                    );
-                  })()
-                )}
-                <PlannerDayAddButton
-                  date={date}
-                  parentOptions={dayMeals
-                    .filter((e) => e.entryType !== "side")
-                    .map((e) => ({
-                      id: e.id,
-                      entryType: e.entryType,
-                      label: e.recipe?.name || e.title || "Untitled",
-                    }))}
-                />
+                <DayMealsBody date={date} metaMap={metaMap} />
               </div>
             </section>
           );

@@ -19,13 +19,16 @@ export function MealSection({
   section,
   metaMap,
   date,
+  /** When true, render the heading + a placeholder even if there are no
+   *  entries — used in edit mode so empty meal slots are still drop targets. */
+  showWhenEmpty = false,
 }: {
   section: DaySection;
   metaMap: Map<string, MealPlanEntryMeta>;
-  /** Required so the section can register itself as a drop target. */
   date: string;
+  showWhenEmpty?: boolean;
 }) {
-  const { editing, registerZone, unregisterZone } = usePlannerEditing();
+  const { editing, registerZone, unregisterZone, hover } = usePlannerEditing();
   const ref = useRef<HTMLDivElement | null>(null);
   const id = useId();
   const label = SECTION_LABELS[section.type] || section.type;
@@ -39,6 +42,17 @@ export function MealSection({
     return () => unregisterZone(id);
   }, [editing, registerZone, unregisterZone, id, date, section.type]);
 
+  const isEmpty = section.entries.length === 0;
+  if (isEmpty && !showWhenEmpty) return null;
+
+  const isActiveHover =
+    hover != null &&
+    hover.date === date &&
+    hover.entryType === section.type;
+  // Show a "drop at end" indicator only when the hover resolved to no
+  // beforeId — i.e. the row would be appended after everything else.
+  const showEndIndicator = isActiveHover && hover!.beforeId == null && !isEmpty;
+
   return (
     <div
       ref={ref}
@@ -47,13 +61,14 @@ export function MealSection({
         display: "flex",
         flexDirection: "column",
         gap: "6px",
-        // Subtle outline so the drop target is discoverable while editing.
         ...(editing
           ? {
               border: "1px dashed",
-              borderColor: "neutral.200",
+              borderColor: isActiveHover ? "brand.400" : "neutral.200",
+              bg: isActiveHover ? "brand.50" : "transparent",
               borderRadius: "6px",
               p: "4px",
+              transition: "border-color 0.12s, background 0.12s",
             }
           : {}),
       })}
@@ -77,25 +92,72 @@ export function MealSection({
         <span>{label}</span>
       </div>
 
-      <div className={css({ display: "flex", flexDirection: "column", gap: "4px" })}>
-        {section.entries.map(({ main, sides }) => (
-          <div
-            key={main.id}
-            className={css({ display: "flex", flexDirection: "column", gap: "4px" })}
-          >
-            <MealEntry entry={main} metaMap={metaMap} />
-            {sides.map((side) => (
+      {isEmpty ? (
+        <div
+          className={css({
+            fontSize: "11px",
+            color: isActiveHover ? "brand.500" : "neutral.300",
+            fontStyle: "italic",
+            px: "8px",
+            py: "10px",
+            textAlign: "center",
+            transition: "color 0.12s",
+          })}
+        >
+          {isActiveHover ? "Drop here" : "—"}
+        </div>
+      ) : (
+        <div
+          className={css({ display: "flex", flexDirection: "column", gap: "4px" })}
+        >
+          {section.entries.map(({ main, sides }) => (
+            <div
+              key={main.id}
+              className={css({
+                display: "flex",
+                flexDirection: "column",
+                gap: "4px",
+              })}
+            >
               <MealEntry
-                key={side.id}
-                entry={side}
+                entry={main}
                 metaMap={metaMap}
-                isNestedSide
+                isHoveredBefore={
+                  isActiveHover && hover!.beforeId === main.id
+                }
               />
-            ))}
-          </div>
-        ))}
-      </div>
+              {sides.map((side) => (
+                <MealEntry
+                  key={side.id}
+                  entry={side}
+                  metaMap={metaMap}
+                  isNestedSide
+                  isHoveredBefore={
+                    isActiveHover && hover!.beforeId === side.id
+                  }
+                />
+              ))}
+            </div>
+          ))}
+          {showEndIndicator && <DropIndicator />}
+        </div>
+      )}
     </div>
+  );
+}
+
+function DropIndicator() {
+  return (
+    <div
+      aria-hidden
+      className={css({
+        h: "2px",
+        bg: "brand.500",
+        borderRadius: "2px",
+        my: "1px",
+        boxShadow: "0 0 6px rgba(184,112,80,0.45)",
+      })}
+    />
   );
 }
 
@@ -103,14 +165,25 @@ export function MealEntry({
   entry,
   metaMap,
   isNestedSide = false,
+  isHoveredBefore = false,
 }: {
   entry: MealPlanEntry;
   metaMap: Map<string, MealPlanEntryMeta>;
   isNestedSide?: boolean;
+  isHoveredBefore?: boolean;
 }) {
-  const { editing, resolveDropAt } = usePlannerEditing();
+  const {
+    editing,
+    resolveDropAt,
+    setHover,
+    applyMove,
+    registerRow,
+    unregisterRow,
+  } = usePlannerEditing();
   const dragControls = useDragControls();
   const [, startTransition] = useTransition();
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const rowId = useId();
 
   const hasRecipe = entry.recipe && entry.recipeId;
   const name = entry.recipe?.name || entry.title || "Untitled";
@@ -120,6 +193,29 @@ export function MealEntry({
   const href = hasRecipe
     ? `/recipes/${entry.recipe!.slug}${servings ? `?servings=${servings}` : ""}`
     : null;
+
+  // Register this row so resolveDropAt can compute "above/below" within
+  // the section it lives in.
+  useEffect(() => {
+    if (!editing || !rowRef.current) return;
+    const el = rowRef.current;
+    registerRow({
+      id: rowId,
+      el,
+      entryId: entry.id,
+      date: entry.date,
+      entryType: entry.entryType,
+    });
+    return () => unregisterRow(rowId);
+  }, [
+    editing,
+    registerRow,
+    unregisterRow,
+    rowId,
+    entry.id,
+    entry.date,
+    entry.entryType,
+  ]);
 
   const inner = (
     <div
@@ -237,59 +333,79 @@ export function MealEntry({
     );
   }
 
-  // Edit mode: draggable row + delete button. We use a manual drag handle
-  // (the grip icon) so taps on the row interior don't accidentally start a
-  // drag, and so the delete button stays clickable.
+  // Edit mode: draggable row with a grip handle. The optional drop
+  // indicator above this row appears when another row is hovering at this
+  // row's "drop above" position.
   return (
-    <motion.div
-      layout
-      drag
-      dragControls={dragControls}
-      dragListener={false}
-      dragSnapToOrigin
-      dragElastic={0.15}
-      whileDrag={{
-        scale: 1.04,
-        zIndex: 50,
-        boxShadow: "0 12px 28px rgba(0,0,0,0.18)",
-      }}
-      onDragEnd={(_, info) => {
-        const target = resolveDropAt(info.point.x, info.point.y);
-        if (!target) return;
-        if (target.date === entry.date && target.entryType === entry.entryType) {
-          return;
-        }
-        startTransition(() =>
-          moveMealAction(entry.id, target.date, target.entryType)
-        );
-      }}
-      className={rowStyle}
-      style={{ cursor: "default", touchAction: "none", position: "relative" }}
-    >
-      <button
-        type="button"
-        onPointerDown={(e) => dragControls.start(e)}
-        aria-label="Drag to move meal"
-        className={css({
-          flexShrink: 0,
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          w: "20px",
-          h: "28px",
-          color: "neutral.400",
-          bg: "transparent",
-          border: "none",
-          cursor: "grab",
-          _active: { cursor: "grabbing" },
-          touchAction: "none",
-        })}
+    <>
+      {isHoveredBefore && <DropIndicator />}
+      <motion.div
+        ref={rowRef}
+        layout
+        drag
+        dragControls={dragControls}
+        dragListener={false}
+        dragSnapToOrigin
+        dragElastic={0.15}
+        whileDrag={{
+          scale: 1.04,
+          zIndex: 50,
+          boxShadow: "0 12px 28px rgba(0,0,0,0.18)",
+        }}
+        onDrag={(_, info) => {
+          const target = resolveDropAt(info.point.x, info.point.y);
+          setHover(target);
+        }}
+        onDragEnd={(_, info) => {
+          const target = resolveDropAt(info.point.x, info.point.y);
+          setHover(null);
+          if (!target) return;
+          // No-op when the resolved drop matches the row's current position.
+          if (
+            target.date === entry.date &&
+            target.entryType === entry.entryType &&
+            target.beforeId == null
+          ) {
+            return;
+          }
+          startTransition(() => {
+            applyMove({
+              id: entry.id,
+              date: target.date,
+              entryType: target.entryType,
+              beforeId: target.beforeId,
+            });
+            return moveMealAction(entry.id, target.date, target.entryType);
+          });
+        }}
+        className={rowStyle}
+        style={{ cursor: "default", touchAction: "none", position: "relative" }}
       >
-        <GripIcon />
-      </button>
-      <div className={css({ flex: 1, minW: 0 })}>{inner}</div>
-      <DeleteMealButton entryId={entry.id} />
-    </motion.div>
+        <button
+          type="button"
+          onPointerDown={(e) => dragControls.start(e)}
+          aria-label="Drag to move meal"
+          className={css({
+            flexShrink: 0,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            w: "20px",
+            h: "28px",
+            color: "neutral.400",
+            bg: "transparent",
+            border: "none",
+            cursor: "grab",
+            _active: { cursor: "grabbing" },
+            touchAction: "none",
+          })}
+        >
+          <GripIcon />
+        </button>
+        <div className={css({ flex: 1, minW: 0 })}>{inner}</div>
+        <DeleteMealButton entryId={entry.id} />
+      </motion.div>
+    </>
   );
 }
 

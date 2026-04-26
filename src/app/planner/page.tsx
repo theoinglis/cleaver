@@ -4,13 +4,11 @@ import { getMealPlans, getShoppingLists } from "@/lib/mealie";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { getWeekRange } from "@/lib/dates";
 import { AddMealsToListButton } from "@/components/add-meals-to-list";
-import { MealSection } from "@/components/meal-day";
-import { groupDayEntries } from "@/lib/meal-day";
+import { DayMealsBody } from "@/components/day-meals-body";
 import {
   PlannerEditingProvider,
   PlannerEditToggle,
 } from "@/components/planner-editing";
-import { PlannerDayAddButton } from "@/components/planner-day-add-button";
 import { getMetaForEntries } from "@/lib/meal-plan-meta";
 
 export default async function PlannerPage({
@@ -42,17 +40,10 @@ export default async function PlannerPage({
     }
   }
 
-  const entriesByDate = new Map<string, typeof entries>();
-  for (const entry of entries) {
-    const existing = entriesByDate.get(entry.date) || [];
-    existing.push(entry);
-    entriesByDate.set(entry.date, existing);
-  }
-
   const today = new Date().toISOString().split("T")[0];
 
   return (
-    <PlannerEditingProvider>
+    <PlannerEditingProvider initialEntries={entries}>
     <main
       className={css({
         maxW: "1200px",
@@ -134,21 +125,7 @@ export default async function PlannerPage({
         })}
       >
         {days.map((day) => {
-          const dayEntries = entriesByDate.get(day.date) || [];
           const isToday = day.date === today;
-          const { sections, orphanSides } = groupDayEntries(
-            dayEntries,
-            metaMap
-          );
-
-          const parentOptions = dayEntries
-            .filter((e) => e.entryType !== "side")
-            .map((e) => ({
-              id: e.id,
-              entryType: e.entryType,
-              label: e.recipe?.name || e.title || "Untitled",
-            }));
-
           return (
             <div
               key={day.date}
@@ -200,31 +177,7 @@ export default async function PlannerPage({
                   gap: "12px",
                 })}
               >
-                {sections.map((section) => (
-                  <MealSection
-                    key={section.type}
-                    section={section}
-                    metaMap={metaMap}
-                    date={day.date}
-                  />
-                ))}
-                {orphanSides.length > 0 && (
-                  <MealSection
-                    section={{
-                      type: "side",
-                      entries: orphanSides.map((s) => ({
-                        main: s,
-                        sides: [],
-                      })),
-                    }}
-                    metaMap={metaMap}
-                    date={day.date}
-                  />
-                )}
-                <PlannerDayAddButton
-                  date={day.date}
-                  parentOptions={parentOptions}
-                />
+                <DayMealsBody date={day.date} metaMap={metaMap} />
               </div>
             </div>
           );

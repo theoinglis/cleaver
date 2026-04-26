@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef } from "react";
+import { useOptimistic, useState, useTransition, useRef } from "react";
 import Link from "next/link";
 import { css } from "styled-system/css";
 import {
@@ -48,6 +48,14 @@ export function ShoppingItem({
   const qtyInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
+  // Optimistic checked state — flips immediately on tap, the server action
+  // catches up in the background and `router.refresh()` reconciles. This
+  // keeps the checkbox feel snappy even on a slow connection.
+  const [checked, setCheckedOptimistic] = useOptimistic(
+    initialChecked,
+    (_, next: boolean) => next
+  );
+
   const hasRecipes = recipes && recipes.length > 0;
   const hasRawTexts = rawTexts && rawTexts.length > 0;
   const showExpand = hasRecipes || hasRawTexts;
@@ -62,12 +70,14 @@ export function ShoppingItem({
       )
     )
       return;
+    const next = !checked;
     startTransition(async () => {
+      setCheckedOptimistic(next);
       try {
         if (sourceIds && sourceIds.length > 1) {
-          await toggleMergedShoppingItems(listId, sourceIds, !initialChecked);
+          await toggleMergedShoppingItems(listId, sourceIds, next);
         } else {
-          await toggleShoppingItem(listId, itemId, !initialChecked);
+          await toggleShoppingItem(listId, itemId, next);
         }
         router.refresh();
       } catch {
@@ -77,7 +87,7 @@ export function ShoppingItem({
             url: `/api/households/shopping/items/${id}`,
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ checked: !initialChecked }),
+            body: JSON.stringify({ checked: next }),
           });
         }
       }
@@ -217,8 +227,8 @@ export function ShoppingItem({
             h: "22px",
             borderRadius: "6px",
             border: "2px solid",
-            borderColor: initialChecked ? "brand.500" : "neutral.300",
-            bg: initialChecked ? "brand.500" : "transparent",
+            borderColor: checked ? "brand.500" : "neutral.300",
+            bg: checked ? "brand.500" : "transparent",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -226,7 +236,7 @@ export function ShoppingItem({
             transition: "all 0.15s ease",
           })}
         >
-          {initialChecked && (
+          {checked && (
             <svg
               width="12"
               height="12"
@@ -277,14 +287,14 @@ export function ShoppingItem({
                   fontSize: "15px",
                   lineHeight: "1.4",
                   fontWeight: "500",
-                  color: initialChecked ? "neutral.400" : "neutral.800",
-                  textDecoration: initialChecked ? "line-through" : "none",
+                  color: checked ? "neutral.400" : "neutral.800",
+                  textDecoration: checked ? "line-through" : "none",
                 })}
               >
                 {displayName}
               </span>
               {/* Quantity display / editor */}
-              {hasQuantity && !initialChecked && (
+              {hasQuantity && !checked && (
                 <div
                   data-qty
                   className={css({
@@ -369,7 +379,7 @@ export function ShoppingItem({
                 </div>
               )}
               {/* Show quantity as plain text for checked items */}
-              {hasQuantity && initialChecked && quantityDisplay && (
+              {hasQuantity && checked && quantityDisplay && (
                 <span
                   className={css({
                     fontSize: "14px",
@@ -385,7 +395,7 @@ export function ShoppingItem({
         </div>
 
         {/* Merge count pill */}
-        {recipeCount > 1 && !initialChecked && (
+        {recipeCount > 1 && !checked && (
           <span
             className={css({
               fontSize: "11px",
@@ -404,7 +414,7 @@ export function ShoppingItem({
         )}
 
         {/* Action buttons */}
-        {!initialChecked && !editing && (
+        {!checked && !editing && (
           <div className={css({ display: "flex", alignItems: "center", gap: "2px", flexShrink: 0 })}>
             {/* Edit button */}
             <div
@@ -515,7 +525,7 @@ export function ShoppingItem({
         )}
 
         {/* For checked items, just show delete */}
-        {initialChecked && (
+        {checked && (
           <div
             data-delete
             onClick={handleDelete}
