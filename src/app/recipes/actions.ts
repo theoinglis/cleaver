@@ -8,6 +8,9 @@ import {
   updateRecipeRating,
   updateRecipeTags,
   updateRecipeCategories,
+  updateRecipeIngredients,
+  getRecipe,
+  parseIngredients,
   addFavourite,
   removeFavourite,
   addComment,
@@ -89,6 +92,66 @@ export async function addCommentAction(slug: string, recipeId: string, text: str
 export async function deleteCommentAction(slug: string, commentId: string) {
   await initMealieAuth();
   await deleteComment(commentId);
+  revalidatePath(`/recipes/${slug}`);
+}
+
+// ---------- Ingredient editing ----------
+
+/**
+ * Add a single free-text ingredient. We run it through Mealie's NLP parser so
+ * the row gets a proper structured display (food/quantity/unit) rather than
+ * just appearing as raw text.
+ */
+export async function addIngredientAction(slug: string, text: string) {
+  await initMealieAuth();
+  const trimmed = text.trim();
+  if (!trimmed) return;
+
+  // Parse one entry — fall back to a plain note if parsing fails.
+  let parsedEntry: Record<string, unknown> | null = null;
+  try {
+    const [parsed] = await parseIngredients([trimmed]);
+    if (parsed?.ingredient?.food) {
+      parsedEntry = {
+        ...parsed.ingredient,
+        originalText: trimmed,
+        display: parsed.ingredient.display || trimmed,
+        isFood: true,
+        disableAmount: false,
+      };
+    }
+  } catch {
+    // ignore — fall through to plain note
+  }
+
+  const recipe = await getRecipe(slug);
+  const next = [
+    ...(recipe.recipeIngredient || []),
+    parsedEntry || {
+      note: trimmed,
+      originalText: trimmed,
+      display: trimmed,
+      quantity: null,
+      unit: null,
+      food: null,
+      isFood: false,
+      disableAmount: true,
+    },
+  ];
+  await updateRecipeIngredients(slug, next);
+  revalidatePath(`/recipes/${slug}`);
+}
+
+export async function deleteIngredientAction(
+  slug: string,
+  referenceId: string
+) {
+  await initMealieAuth();
+  const recipe = await getRecipe(slug);
+  const next = (recipe.recipeIngredient || []).filter(
+    (ing) => ing.referenceId !== referenceId
+  );
+  await updateRecipeIngredients(slug, next);
   revalidatePath(`/recipes/${slug}`);
 }
 

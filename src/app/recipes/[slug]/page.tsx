@@ -2,11 +2,19 @@ import { ViewTransition } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { css } from "styled-system/css";
-import { getRecipe, getRecipeImageUrl, getShoppingLists, getCategories, getTags, getUserFavourites } from "@/lib/mealie";
+import {
+  getRecipe,
+  getRecipeImageUrl,
+  getShoppingLists,
+  getCategories,
+  getTags,
+  getUserFavourites,
+  parseIngredients,
+} from "@/lib/mealie";
 import { getCurrentUser } from "@/lib/auth";
 import { initMealieAuth } from "@/lib/mealie-auth";
 import { formatDuration } from "@/lib/format";
-import { Recipe } from "@/lib/types";
+import { Recipe, RecipeIngredient } from "@/lib/types";
 import { RecipeActions } from "@/components/recipe-actions";
 import { StarRating } from "@/components/star-rating";
 import { EditableStarRating } from "@/components/editable-star-rating";
@@ -25,6 +33,55 @@ function getServingsDisplay(recipe: Recipe): string | null {
   if (recipe.recipeYieldQuantity && recipe.recipeYieldQuantity > 0)
     return String(recipe.recipeYieldQuantity);
   return null;
+}
+
+/**
+ * Run any ingredient that lacks a linked food through Mealie's NLP parser so
+ * the UI can render structured rows (food name + amount) instead of falling
+ * back to the raw original text. Each ingredient still carries its original
+ * text so the per-row + global "show originals" toggle still works.
+ */
+async function enrichIngredients(
+  ingredients: RecipeIngredient[]
+): Promise<RecipeIngredient[]> {
+  const unlinkedIdx: number[] = [];
+  const unlinkedTexts: string[] = [];
+  ingredients.forEach((ing, i) => {
+    if (ing.food?.name) return;
+    const text = ing.display || ing.note || ing.originalText || "";
+    if (!text.trim()) return;
+    unlinkedIdx.push(i);
+    unlinkedTexts.push(text);
+  });
+
+  if (unlinkedTexts.length === 0) return ingredients;
+
+  let parsed;
+  try {
+    parsed = await parseIngredients(unlinkedTexts);
+  } catch {
+    return ingredients;
+  }
+
+  const result = [...ingredients];
+  unlinkedIdx.forEach((idx, n) => {
+    const p = parsed[n];
+    if (!p?.ingredient?.food) return;
+    const original = result[idx];
+    result[idx] = {
+      ...original,
+      food: { name: p.ingredient.food.name },
+      unit: p.ingredient.unit ? { name: p.ingredient.unit.name } : null,
+      quantity: p.ingredient.quantity ?? original.quantity,
+      note: p.ingredient.note || "",
+      // Preserve the unparsed text so the originals-toggle still has something
+      // meaningful to show.
+      originalText:
+        original.originalText || original.display || original.note || "",
+      disableAmount: false,
+    };
+  });
+  return result;
 }
 
 function cleanDescription(desc: string | null): string | null {
@@ -77,7 +134,10 @@ export default async function RecipePage({
       : recipe.recipeYieldQuantity && recipe.recipeYieldQuantity > 0
         ? recipe.recipeYieldQuantity
         : 0;
-  const hasIngredients = recipe.recipeIngredient?.length > 0;
+  const enrichedIngredients = await enrichIngredients(
+    recipe.recipeIngredient || []
+  );
+  const hasIngredients = enrichedIngredients.length > 0;
   const hasInstructions = recipe.recipeInstructions?.length > 0;
 
   const metaItems = [
@@ -320,7 +380,8 @@ export default async function RecipePage({
           {/* Ingredients */}
           {hasIngredients && (
             <RecipeScaler
-              ingredients={recipe.recipeIngredient}
+              slug={recipe.slug}
+              ingredients={enrichedIngredients}
               baseServings={numericServings}
               initialServings={initialServings}
             />

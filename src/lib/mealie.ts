@@ -444,6 +444,19 @@ export async function updateRecipeCategories(
   if (!res.ok) throw new Error(`Failed to update recipe categories: ${res.status}`);
 }
 
+export async function updateRecipeIngredients(
+  slug: string,
+  // Ingredients are accepted as Mealie's loose shape; the server tolerates
+  // unset id/referenceId fields (it generates new ones for new entries).
+  ingredients: ReadonlyArray<unknown>
+): Promise<void> {
+  const res = await mealiePatch(`/api/recipes/${slug}`, {
+    recipeIngredient: ingredients,
+  });
+  if (!res.ok)
+    throw new Error(`Failed to update recipe ingredients: ${res.status}`);
+}
+
 // Household Members
 
 export async function getHouseholdMembers(): Promise<PaginatedResponse<HouseholdMember[]>> {

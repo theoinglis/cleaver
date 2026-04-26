@@ -1,8 +1,12 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useTransition } from "react";
 import { css } from "styled-system/css";
 import type { RecipeIngredient } from "@/lib/types";
+import {
+  addIngredientAction,
+  deleteIngredientAction,
+} from "@/app/recipes/actions";
 
 function formatQuantity(qty: number): string {
   if (qty === 0) return "";
@@ -64,10 +68,12 @@ function scaleIngredient(
 }
 
 export function RecipeScaler({
+  slug,
   ingredients,
   baseServings,
   initialServings,
 }: {
+  slug: string;
   ingredients: RecipeIngredient[];
   baseServings: number;
   /** Optional override, typically from `?servings=N` in the URL. */
@@ -78,6 +84,27 @@ export function RecipeScaler({
   );
   const [showAllOriginals, setShowAllOriginals] = useState(false);
   const [expanded, setExpanded] = useState<Set<string | number>>(new Set());
+  const [editing, setEditing] = useState(false);
+  const [newIngredient, setNewIngredient] = useState("");
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function handleAdd() {
+    const text = newIngredient.trim();
+    if (!text) return;
+    startTransition(async () => {
+      await addIngredientAction(slug, text);
+      setNewIngredient("");
+    });
+  }
+
+  function handleDelete(referenceId: string) {
+    setPendingDeleteId(referenceId);
+    startTransition(async () => {
+      await deleteIngredientAction(slug, referenceId);
+      setPendingDeleteId(null);
+    });
+  }
 
   const scale = baseServings > 0 ? servings / baseServings : 1;
 
@@ -110,16 +137,37 @@ export function RecipeScaler({
           gap: "8px",
         })}
       >
-        <h2
-          className={css({
-            fontSize: "20px",
-            fontWeight: "700",
-            color: "neutral.900",
-            letterSpacing: "-0.01em",
-          })}
-        >
-          Ingredients
-        </h2>
+        <div className={css({ display: "flex", alignItems: "center", gap: "10px" })}>
+          <h2
+            className={css({
+              fontSize: "20px",
+              fontWeight: "700",
+              color: "neutral.900",
+              letterSpacing: "-0.01em",
+            })}
+          >
+            Ingredients
+          </h2>
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            className={css({
+              fontSize: "11px",
+              fontWeight: "500",
+              color: editing ? "brand.600" : "neutral.500",
+              bg: editing ? "brand.50" : "transparent",
+              border: "1px solid",
+              borderColor: editing ? "brand.200" : "neutral.200",
+              borderRadius: "6px",
+              cursor: "pointer",
+              px: "8px",
+              py: "3px",
+              _hover: { bg: editing ? "brand.100" : "neutral.50" },
+            })}
+          >
+            {editing ? "Done" : "Edit"}
+          </button>
+        </div>
 
         {baseServings > 0 && (
           <div
@@ -227,6 +275,8 @@ export function RecipeScaler({
           const hasOriginal =
             parts.hasStructuredDisplay && parts.originalText.trim().length > 0;
 
+          const referenceId = ingredients[i].referenceId;
+          const isDeleting = pendingDeleteId === referenceId;
           return (
             <li
               key={key}
@@ -234,6 +284,10 @@ export function RecipeScaler({
                 borderBottom: "1px solid",
                 borderColor: "neutral.100",
                 _last: { borderBottom: "none" },
+                display: "flex",
+                alignItems: "stretch",
+                opacity: isDeleting ? 0.4 : 1,
+                transition: "opacity 0.15s",
               })}
             >
               <button
@@ -248,10 +302,11 @@ export function RecipeScaler({
                   });
                 }}
                 className={css({
-                  w: "100%",
+                  flex: 1,
                   display: "flex",
-                  alignItems: "flex-start",
-                  gap: "12px",
+                  flexDirection: "column",
+                  alignItems: "stretch",
+                  gap: "0",
                   py: "10px",
                   bg: "transparent",
                   border: "none",
@@ -262,65 +317,159 @@ export function RecipeScaler({
                   px: "4px",
                   mx: "-4px",
                   borderRadius: "4px",
+                  minW: 0,
                 })}
               >
                 <div
                   className={css({
-                    flex: 1,
-                    minW: 0,
-                    fontSize: "15px",
-                    color: "neutral.700",
-                    lineHeight: "1.4",
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "12px",
                   })}
                 >
-                  <span className={css({ fontWeight: "500" })}>
-                    {parts.foodName}
-                  </span>
-                  {parts.note && (
+                  <div
+                    className={css({
+                      flex: 1,
+                      minW: 0,
+                      fontSize: "15px",
+                      color: "neutral.700",
+                      lineHeight: "1.4",
+                    })}
+                  >
+                    <span className={css({ fontWeight: "500" })}>
+                      {parts.foodName}
+                    </span>
+                    {parts.note && (
+                      <span
+                        className={css({
+                          ml: "6px",
+                          fontSize: "13px",
+                          color: "neutral.400",
+                          fontStyle: "italic",
+                        })}
+                      >
+                        {parts.note}
+                      </span>
+                    )}
+                  </div>
+                  {parts.quantityText && (
                     <span
                       className={css({
-                        ml: "6px",
-                        fontSize: "13px",
-                        color: "neutral.400",
-                        fontStyle: "italic",
+                        flexShrink: 0,
+                        fontSize: "14px",
+                        fontWeight: "600",
+                        color: "neutral.800",
+                        fontVariantNumeric: "tabular-nums",
                       })}
                     >
-                      {parts.note}
+                      {parts.quantityText}
                     </span>
                   )}
                 </div>
-                {parts.quantityText && (
-                  <span
+                {isOpen && hasOriginal && (
+                  <div
                     className={css({
-                      flexShrink: 0,
-                      fontSize: "14px",
-                      fontWeight: "600",
-                      color: "neutral.800",
-                      fontVariantNumeric: "tabular-nums",
+                      mt: "4px",
+                      fontSize: "12px",
+                      color: "neutral.400",
+                      fontStyle: "italic",
+                      lineHeight: "1.4",
                     })}
                   >
-                    {parts.quantityText}
-                  </span>
+                    {parts.originalText}
+                  </div>
                 )}
               </button>
-              {isOpen && hasOriginal && (
-                <div
+              {editing && referenceId && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDelete(referenceId);
+                  }}
+                  disabled={isPending}
+                  aria-label="Remove ingredient"
                   className={css({
-                    pb: "10px",
-                    pl: "4px",
-                    fontSize: "12px",
-                    color: "neutral.400",
-                    fontStyle: "italic",
-                    lineHeight: "1.4",
+                    flexShrink: 0,
+                    alignSelf: "center",
+                    ml: "8px",
+                    w: "26px",
+                    h: "26px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "16px",
+                    lineHeight: 1,
+                    color: "red.500",
+                    bg: "transparent",
+                    border: "1px solid",
+                    borderColor: "neutral.200",
+                    borderRadius: "6px",
+                    cursor: "pointer",
+                    _hover: { bg: "red.50", borderColor: "red.300" },
+                    _disabled: { opacity: 0.4, cursor: "default" },
                   })}
                 >
-                  {parts.originalText}
-                </div>
+                  &times;
+                </button>
               )}
             </li>
           );
         })}
       </ul>
+
+      {editing && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleAdd();
+          }}
+          className={css({
+            display: "flex",
+            gap: "6px",
+            mt: "12px",
+            pt: "12px",
+            borderTop: "1px dashed",
+            borderColor: "neutral.200",
+          })}
+        >
+          <input
+            type="text"
+            value={newIngredient}
+            onChange={(e) => setNewIngredient(e.target.value)}
+            placeholder="e.g. 2 cloves garlic, minced"
+            className={css({
+              flex: 1,
+              fontSize: "13px",
+              px: "10px",
+              py: "6px",
+              border: "1px solid",
+              borderColor: "neutral.200",
+              borderRadius: "6px",
+              _focus: { outline: "none", borderColor: "brand.400" },
+            })}
+          />
+          <button
+            type="submit"
+            disabled={isPending || !newIngredient.trim()}
+            className={css({
+              fontSize: "13px",
+              fontWeight: "600",
+              px: "12px",
+              py: "6px",
+              bg: "brand.500",
+              color: "white",
+              border: "none",
+              borderRadius: "6px",
+              cursor: "pointer",
+              _hover: { bg: "brand.600" },
+              _disabled: { opacity: 0.5, cursor: "default" },
+            })}
+          >
+            {isPending ? "Adding..." : "Add"}
+          </button>
+        </form>
+      )}
     </section>
   );
 }
