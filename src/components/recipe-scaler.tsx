@@ -311,9 +311,12 @@ export function RecipeScaler({
                   className={css({
                     display: "flex",
                     alignItems: "baseline",
-                    gap: "12px",
+                    gap: "8px",
                   })}
                 >
+                  {/* Food name + quantity sit together so the row reads
+                      like a shopping-list line ("feta — 200 g"); the
+                      preparation note follows after, smaller and muted. */}
                   <div
                     className={css({
                       flex: 1,
@@ -321,38 +324,41 @@ export function RecipeScaler({
                       fontSize: "15px",
                       color: "neutral.700",
                       lineHeight: "1.45",
+                      display: "flex",
+                      alignItems: "baseline",
+                      flexWrap: "wrap",
+                      gap: "8px",
                     })}
                   >
                     <span className={css({ fontWeight: "500" })}>
                       {parts.foodName}
                     </span>
+                    {parts.quantityText && (
+                      <span
+                        className={css({
+                          fontSize: "13px",
+                          fontWeight: "600",
+                          color: "neutral.500",
+                          fontVariantNumeric: "tabular-nums",
+                          letterSpacing: "0.01em",
+                        })}
+                      >
+                        {parts.quantityText}
+                      </span>
+                    )}
                     {parts.note && (
                       <span
                         className={css({
-                          ml: "6px",
                           fontSize: "13px",
                           color: "neutral.400",
                           fontWeight: "400",
+                          fontStyle: "italic",
                         })}
                       >
                         {parts.note}
                       </span>
                     )}
                   </div>
-                  {parts.quantityText && (
-                    <span
-                      className={css({
-                        flexShrink: 0,
-                        fontSize: "13px",
-                        fontWeight: "600",
-                        color: "neutral.500",
-                        fontVariantNumeric: "tabular-nums",
-                        letterSpacing: "0.01em",
-                      })}
-                    >
-                      {parts.quantityText}
-                    </span>
-                  )}
                   <span
                     className={css({
                       flexShrink: 0,

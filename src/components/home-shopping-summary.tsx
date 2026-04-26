@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { css } from "styled-system/css";
+import { CategoryIcon } from "@/components/category-icon";
 
 type SummaryItem = {
   id: string;
   /** Pre-parsed display, e.g. "tomato — 3" */
   display: string;
-  /** Optional accent dot colour from the Mealie label / category palette. */
-  color: string;
+  /** Resolved category label so we can render its icon. */
+  category: string;
 };
 
 /**
@@ -52,16 +53,10 @@ export function HomeShoppingSummary({
             gap: "8px",
           })}
         >
-          <span
-            aria-hidden
-            style={{ backgroundColor: item.color }}
-            className={css({
-              w: "6px",
-              h: "6px",
-              borderRadius: "50%",
-              flexShrink: 0,
-              boxShadow: "0 0 0 1px rgba(0,0,0,0.05)",
-            })}
+          <CategoryIcon
+            category={item.category}
+            size={14}
+            className={css({ color: "neutral.400", flexShrink: 0 })}
           />
           <span className={css({ textTransform: "capitalize" })}>
             {item.display}

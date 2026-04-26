@@ -17,12 +17,7 @@ import {
 } from "@/components/planner-editing";
 import { HomeShoppingSummary } from "@/components/home-shopping-summary";
 import { getMetaForEntries } from "@/lib/meal-plan-meta";
-import {
-  enrichItems,
-  mergeItems,
-  groupByCategory,
-  CATEGORY_COLORS,
-} from "@/lib/shopping-list";
+import { enrichItems, mergeItems, groupByCategory } from "@/lib/shopping-list";
 
 function formatDateLabel(dateStr: string): string {
   const d = new Date(dateStr + "T00:00:00");
@@ -72,7 +67,7 @@ export default async function HomePage() {
   let activeListItems: ShoppingListItem[] = [];
   let activeListName = "";
   let activeListId = "";
-  let summaryItems: { id: string; display: string; color: string }[] = [];
+  let summaryItems: { id: string; display: string; category: string }[] = [];
   if (shoppingLists.length > 0) {
     try {
       const list = await getShoppingList(shoppingLists[0].id);
@@ -95,13 +90,15 @@ export default async function HomePage() {
       const merged = mergeItems(enriched, recipeLookup);
       const grouped = groupByCategory(merged);
 
-      // Flatten in category order so the summary list groups foods of the
-      // same kind together, mirroring the detail page's visual rhythm.
-      const categoryColorById = new Map<string, string>();
+      // Flatten in category order so the summary groups foods of the same
+      // kind together, mirroring the detail page's visual rhythm. Each row
+      // carries its resolved category label so the icon picker can render
+      // the matching glyph.
+      const categoryById = new Map<string, string>();
       const flat: typeof merged = [];
       for (const g of grouped) {
         for (const item of g.items) {
-          categoryColorById.set(item.id, g.color);
+          categoryById.set(item.id, g.label);
           flat.push(item);
         }
       }
@@ -109,7 +106,7 @@ export default async function HomePage() {
       summaryItems = flat.map((item) => ({
         id: item.id,
         display: item.mergedDisplay,
-        color: categoryColorById.get(item.id) || CATEGORY_COLORS.Other,
+        category: categoryById.get(item.id) || "Other",
       }));
     } catch {
       // ignore

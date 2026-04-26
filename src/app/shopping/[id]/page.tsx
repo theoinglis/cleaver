@@ -6,6 +6,11 @@ import { initMealieAuth } from "@/lib/mealie-auth";
 import { ShoppingItem } from "@/components/shopping-item";
 import { AddShoppingItem } from "@/components/add-shopping-item";
 import { ClearCheckedButton } from "@/components/clear-checked-button";
+import { CategoryIcon } from "@/components/category-icon";
+import {
+  ShoppingEditingProvider,
+  ShoppingEditToggle,
+} from "@/components/shopping-editing";
 import { enrichItems, mergeItems, groupByCategory } from "@/lib/shopping-list";
 
 export default async function ShoppingListPage({
@@ -44,6 +49,7 @@ export default async function ShoppingListPage({
   const grouped = groupByCategory(merged);
 
   return (
+    <ShoppingEditingProvider>
     <main
       className={css({
         maxW: "700px",
@@ -69,18 +75,29 @@ export default async function ShoppingListPage({
         &larr; All lists
       </Link>
 
-      <h1
+      <div
         className={css({
-          fontSize: "28px",
-          sm: { fontSize: "32px" },
-          fontWeight: "700",
-          letterSpacing: "-0.02em",
-          color: "neutral.900",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "16px",
           mb: "6px",
+          flexWrap: "wrap",
         })}
       >
-        {list.name}
-      </h1>
+        <h1
+          className={css({
+            fontSize: "28px",
+            sm: { fontSize: "32px" },
+            fontWeight: "700",
+            letterSpacing: "-0.02em",
+            color: "neutral.900",
+          })}
+        >
+          {list.name}
+        </h1>
+        <ShoppingEditToggle />
+      </div>
       {/* Progress bar */}
       {(unchecked.length + checked.length) > 0 && (
         <div className={css({ mb: "24px" })}>
@@ -134,7 +151,7 @@ export default async function ShoppingListPage({
       <AddShoppingItem listId={id} />
 
       {/* Unchecked items grouped by category */}
-      {grouped.map(({ label, color, items }) => (
+      {grouped.map(({ label, items }) => (
         <div key={label} className={css({ mb: "24px" })}>
           <h2
             className={css({
@@ -150,18 +167,7 @@ export default async function ShoppingListPage({
               mt: "8px",
             })}
           >
-            <span
-              aria-hidden
-              style={{ backgroundColor: color }}
-              className={css({
-                display: "inline-block",
-                w: "8px",
-                h: "8px",
-                borderRadius: "50%",
-                flexShrink: 0,
-                boxShadow: "0 0 0 1px rgba(0,0,0,0.05)",
-              })}
-            />
+            <CategoryIcon category={label} size={16} />
             {label}
           </h2>
           <div
@@ -255,5 +261,6 @@ export default async function ShoppingListPage({
         </div>
       )}
     </main>
+    </ShoppingEditingProvider>
   );
 }

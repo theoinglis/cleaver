@@ -13,6 +13,7 @@ import {
 } from "@/app/shopping/actions";
 import { useRouter } from "next/navigation";
 import { queueOfflineAction } from "@/lib/sync";
+import { useShoppingEditing } from "@/components/shopping-editing";
 
 export function ShoppingItem({
   listId,
@@ -55,6 +56,10 @@ export function ShoppingItem({
     initialChecked,
     (_, next: boolean) => next
   );
+
+  // Edit mode controls visibility of the qty stepper, edit pencil, and
+  // delete button. The checkbox tap and expand chevron stay live always.
+  const { editing: editMode } = useShoppingEditing();
 
   const hasRecipes = recipes && recipes.length > 0;
   const hasRawTexts = rawTexts && rawTexts.length > 0;
@@ -293,7 +298,8 @@ export function ShoppingItem({
               >
                 {displayName}
               </span>
-              {/* Quantity display / editor */}
+              {/* Quantity display / editor — stepper buttons + click-to-edit
+                  number only render in edit mode. Otherwise it's plain text. */}
               {hasQuantity && !checked && (
                 <div
                   data-qty
@@ -303,7 +309,7 @@ export function ShoppingItem({
                     gap: "0px",
                   })}
                 >
-                  {editingQty ? (
+                  {editingQty && editMode ? (
                     <input
                       ref={qtyInputRef}
                       type="text"
@@ -332,7 +338,7 @@ export function ShoppingItem({
                         color: "neutral.600",
                       })}
                     />
-                  ) : (
+                  ) : editMode ? (
                     <span
                       onClick={(e) => {
                         e.stopPropagation();
@@ -355,27 +361,42 @@ export function ShoppingItem({
                     >
                       {quantityDisplay || quantity}
                     </span>
+                  ) : (
+                    <span
+                      className={css({
+                        fontSize: "14px",
+                        color: "neutral.400",
+                        fontWeight: "500",
+                        px: "4px",
+                      })}
+                    >
+                      {quantityDisplay || quantity}
+                    </span>
                   )}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleQuantityChange(-1);
-                    }}
-                    disabled={isPending || (quantity || 0) <= 0}
-                    className={qtyBtnStyle}
-                  >
-                    −
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleQuantityChange(1);
-                    }}
-                    disabled={isPending}
-                    className={qtyBtnStyle}
-                  >
-                    +
-                  </button>
+                  {editMode && (
+                    <>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleQuantityChange(-1);
+                        }}
+                        disabled={isPending || (quantity || 0) <= 0}
+                        className={qtyBtnStyle}
+                      >
+                        −
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleQuantityChange(1);
+                        }}
+                        disabled={isPending}
+                        className={qtyBtnStyle}
+                      >
+                        +
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
               {/* Show quantity as plain text for checked items */}
@@ -413,149 +434,128 @@ export function ShoppingItem({
           </span>
         )}
 
-        {/* Action buttons */}
-        {!checked && !editing && (
-          <div className={css({ display: "flex", alignItems: "center", gap: "2px", flexShrink: 0 })}>
-            {/* Edit button */}
-            <div
-              data-edit
-              onClick={(e) => {
-                e.stopPropagation();
-                setEditValue(display);
-                setEditing(true);
-              }}
-              className={css({
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                w: "28px",
-                h: "28px",
-                borderRadius: "6px",
-                cursor: "pointer",
-                color: "neutral.300",
-                _hover: { bg: "neutral.100", color: "neutral.500" },
-                transition: "all 0.15s ease",
-              })}
-            >
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-              </svg>
-            </div>
-
-            {/* Expand chevron — always shown */}
-            <div
-              data-expand
-              onClick={(e) => {
-                e.stopPropagation();
-                setExpanded(!expanded);
-              }}
-              className={css({
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                w: "28px",
-                h: "28px",
-                borderRadius: "6px",
-                cursor: "pointer",
-                color: "neutral.400",
-                _hover: { bg: "neutral.100", color: "neutral.600" },
-                transition: "all 0.15s ease",
-              })}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{
-                  transform: expanded ? "rotate(180deg)" : undefined,
-                  transition: "transform 0.15s ease",
-                }}
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </div>
-
-            {/* Delete button */}
-            <div
-              data-delete
-              onClick={handleDelete}
-              className={css({
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                w: "28px",
-                h: "28px",
-                borderRadius: "6px",
-                cursor: "pointer",
-                color: "neutral.300",
-                _hover: { bg: "red.50", color: "red.400" },
-                transition: "all 0.15s ease",
-              })}
-            >
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="3 6 5 6 21 6" />
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-              </svg>
-            </div>
-          </div>
-        )}
-
-        {/* For checked items, just show delete */}
-        {checked && (
+        {/* Action buttons. Expand chevron is always available so items can
+            be inspected without entering edit mode; edit pencil + delete
+            are gated behind the page-level edit toggle. */}
+        {!editing && (
           <div
-            data-delete
-            onClick={handleDelete}
             className={css({
               display: "flex",
               alignItems: "center",
-              justifyContent: "center",
-              w: "28px",
-              h: "28px",
-              borderRadius: "6px",
+              gap: "2px",
               flexShrink: 0,
-              cursor: "pointer",
-              color: "neutral.300",
-              _hover: { bg: "red.50", color: "red.400" },
-              transition: "all 0.15s ease",
             })}
           >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="3 6 5 6 21 6" />
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-            </svg>
+            {!checked && editMode && (
+              <div
+                data-edit
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEditValue(display);
+                  setEditing(true);
+                }}
+                className={css({
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  w: "28px",
+                  h: "28px",
+                  borderRadius: "6px",
+                  cursor: "pointer",
+                  color: "neutral.300",
+                  _hover: { bg: "neutral.100", color: "neutral.500" },
+                  transition: "all 0.15s ease",
+                })}
+              >
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+              </div>
+            )}
+
+            {/* Expand chevron — always available so items can be inspected
+                without flipping into edit mode. */}
+            {!checked && showExpand && (
+              <div
+                data-expand
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpanded(!expanded);
+                }}
+                className={css({
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  w: "28px",
+                  h: "28px",
+                  borderRadius: "6px",
+                  cursor: "pointer",
+                  color: "neutral.400",
+                  _hover: { bg: "neutral.100", color: "neutral.600" },
+                  transition: "all 0.15s ease",
+                })}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{
+                    transform: expanded ? "rotate(180deg)" : undefined,
+                    transition: "transform 0.15s ease",
+                  }}
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </div>
+            )}
+
+            {editMode && (
+              <div
+                data-delete
+                onClick={handleDelete}
+                className={css({
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  w: "28px",
+                  h: "28px",
+                  borderRadius: "6px",
+                  cursor: "pointer",
+                  color: "neutral.300",
+                  _hover: { bg: "red.50", color: "red.400" },
+                  transition: "all 0.15s ease",
+                })}
+              >
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+              </div>
+            )}
           </div>
         )}
       </div>
